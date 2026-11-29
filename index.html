@@ -711,6 +711,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
+const APPV='9 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -759,7 +760,7 @@ function tgCard(){
  <li>Сохраните макрос и разрешите MacroDroid доступ к уведомлениям.</li></ol>
  <p class="mute" style="margin:0">Адрес секретный: не показывайте его никому. Если засветился — нажмите «Новый адрес».</p></details>`;
  else h+=`<button class="g" data-a="pushkey">Создать адрес</button>`;
- return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button>`}
+ return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:0">Версия приложения: ${APPV}</p>`}
 function inboxCard(){
  if(!INBOX.length)return '';
  return `<section class="card alert"><h2>Входящие (${INBOX.length})</h2><p class="mute" style="margin-top:0">Из уведомлений банка и сообщений боту. Проверьте и запишите.</p>${INBOX.map(x=>`<div class="svc" data-in="${esc(x.id)}">
@@ -779,7 +780,7 @@ else{
    if(UID)setTimeout(()=>{loadAll();subscribe()},0);else{if(chan){SB.removeChannel(chan);chan=null}}}
   setTimeout(render,0)});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&UID)loadAll()});
- if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl)return;rl=true;location.reload()})}
 }
 }
 </script>
