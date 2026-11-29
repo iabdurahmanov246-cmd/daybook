@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Daybook</title>
-<meta name="theme-color" content="#2f5bea">
+<meta name="theme-color" content="#1c1a17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,7 +17,7 @@
    PICTURE: сама неделя: кольца прогресса и столбики по дням вверху
    COLOUR and TYPE: светлый/тёмный фон, кобальтовый акцент, зелёный доход, красный расход; Manrope
    LAYOUT: одна колонка до 760px, нижняя навигация на телефоне */
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0e1014);--card:light-dark(#fff,#171a20);--ink:light-dark(#14161b,#eceef2);--mute:light-dark(#687080,#9aa1ad);--line:light-dark(#e4e6eb,#2a2e37);--acc:light-dark(#2f5bea,#7391ff);--accs:light-dark(#e8eeff,#1d2540);--in:light-dark(#11815a,#41d192);--out:light-dark(#cf3b28,#ff7d69);--warn:light-dark(#b87300,#ffb84d)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#111214);--card:light-dark(#fffdf9,#1a1b1e);--ink:light-dark(#1c1a17,#efece6);--mute:light-dark(#77716a,#a19b92);--line:light-dark(#e8e3da,#2c2b29);--acc:light-dark(#8f6424,#d8ad63);--onacc:light-dark(#fff,#1c1407);--accs:light-dark(#f3e9d6,#2d2618);--in:light-dark(#11815a,#41d192);--out:light-dark(#cf3b28,#ff7d69);--warn:light-dark(#b87300,#ffb84d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
@@ -31,7 +31,7 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .nav b{flex:1;text-align:center;font-size:16px}
-button,.btn{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--acc);color:#fff;cursor:pointer}
+button,.btn{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--acc);color:var(--onacc);cursor:pointer}
 button.g{background:var(--accs);color:var(--acc)}button.ic{min-width:44px;padding:0;background:transparent;color:var(--mute);font-size:20px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
@@ -114,9 +114,9 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .task.done .tnote{text-decoration:none}
 .task .ic.on{color:var(--acc)}
 .post{display:grid;gap:8px;background:var(--bg);border-radius:14px;padding:12px;margin:4px 0 8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;font-size:14px;border-radius:19px}.chips button.on{background:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;font-size:14px;border-radius:19px}.chips button.on{background:var(--acc);color:var(--onacc)}
 .undo{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-size:15px;box-shadow:0 6px 24px #0004}
-.undo span{flex:1}.undo button{background:transparent;color:#8fb0ff;font-weight:700}
+.undo span{flex:1}.undo button{background:transparent;color:#e0b86b;font-weight:700}
 @media(min-width:900px){.undo{bottom:24px}}
 .tmenu{display:flex;flex-wrap:wrap;gap:8px;background:var(--bg);border-radius:14px;padding:10px;margin:4px 0 8px}
 .tmenu .danger,.post .danger{background:transparent;color:var(--out);border:1px solid var(--out)}
@@ -450,7 +450,7 @@ function walletCard(){
  <details><summary>Начальные остатки</summary><p class="mute" style="font-size:14px;margin:6px 0">Сколько было на каждом счёте до начала учёта. Дальше остаток считается сам по доходам и расходам.</p>
  <form class="grid2" data-f="accstart"><div><label>Наличные</label><input name="cash" inputmode="numeric" value="${+st.cash||''}"></div><div><label>Карта</label><input name="card" inputmode="numeric" value="${+st.card||''}"></div>
  ${stashOpen?`<div class="w"><label>Заначка</label><input name="stash" inputmode="numeric" value="${+st.stash||''}"></div>`:''}<button class="w">Сохранить остатки</button></form></details></section>`}
-const UTIL=['Электроэнергия','Газ','Холодная вода','Вывоз мусора'],UCOL=['#2f5bea','#5f8bff','#98b6ff','#c9d8ff','#9aa1ad'];
+const UTIL=['Электроэнергия','Газ','Холодная вода','Вывоз мусора'],UCOL=['#7a4f15','#a9792f','#d2a95f','#ecd3a3','#9aa1ad'];
 let utilMonth='';
 function utilCard(){
  const all=rawTx().filter(t=>t.cat==='Коммунальные услуги'&&t.type==='out'),ms=[];for(let i=4;i>=0;i--)ms.push(shiftM(month,-i));
@@ -898,7 +898,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='15 · 29.11';
+const APPV='16 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
