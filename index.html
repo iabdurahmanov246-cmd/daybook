@@ -795,6 +795,7 @@ document.addEventListener('click',e=>{
  if(A==='goaldel'){const pv={goals:clone(docs.goals)},G=clone(docs.goals)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('goals',G);showUndo('Цель удалена',pv);return}
  if(A==='cdocdel'){const pv={cardocs:clone(docs.cardocs)},D=clone(docs.cardocs)||{items:[]};D.items=(D.items||[]).filter(x=>x.id!==id);put('cardocs',D);showUndo('Документ удалён',pv);return}
  if(A==='utilm'){utilMonth=b.dataset.v;render();return}
+ if(A==='forceupd'){toast('Обновляю…');Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))):0,window.caches?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0]).finally(()=>location.replace(location.pathname+'?u='+Date.now()));return}
  if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
  if(A==='tmode'){actMode=b.dataset.v;render();return}
  if(A==='tclose'){actKey='';render();return}
@@ -898,7 +899,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='16 · 29.11';
+const APPV='17 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -947,7 +948,7 @@ function tgCard(){
  <li>Сохраните макрос и разрешите MacroDroid доступ к уведомлениям.</li></ol>
  <p class="mute" style="margin:0">Адрес секретный: не показывайте его никому. Если засветился — нажмите «Новый адрес».</p></details>`;
  else h+=`<button class="g" data-a="pushkey">Создать адрес</button>`;
- return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:0">Версия приложения: ${APPV}</p>`}
+ return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:6px">Версия приложения: ${APPV} · ${esc(location.host)}</p><button class="g" data-a="forceupd">Обновить приложение</button>`}
 function inboxCard(){
  if(!INBOX.length)return '';
  return `<section class="card alert"><h2>Входящие (${INBOX.length})</h2><p class="mute" style="margin-top:0">Из уведомлений банка и сообщений боту. Проверьте и запишите.</p>${INBOX.map(x=>`<div class="svc" data-in="${esc(x.id)}">
