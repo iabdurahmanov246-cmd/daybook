@@ -95,10 +95,19 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .lim{padding:6px 0;border-top:1px solid var(--line)}.lim .meter i{background:var(--in)}.lim.soon .meter i{background:var(--warn)}.lim.over .meter i{background:var(--out)}.lim.over .num{color:var(--out)}
 .cmp{display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:7px 0}.cmp>div{display:grid;gap:3px}.cmp i{display:block;height:8px;border-radius:4px;min-width:2px}.cmp.cur span{font-weight:800}
 .bi{background:var(--in)}.bo{background:var(--out)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
-.rule{position:fixed;inset:0;z-index:20;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;padding:32px max(24px,6vw);transition:opacity .25s}.rule.out{opacity:0}
-.rule-in{max-width:560px;width:100%}.rule-k{font-size:15px;font-weight:700;opacity:.85;margin-bottom:14px}.rule-t{font-size:clamp(26px,7vw,42px);line-height:1.15;font-weight:800;margin:0 0 16px;text-wrap:balance}
-.rule-d{opacity:.85;margin-bottom:28px}.rule-bar{height:4px;background:#ffffff40;border-radius:3px;overflow:hidden;margin-bottom:22px}.rule-bar i{display:block;height:100%;width:0;background:#fff;animation:rb 5s linear forwards}
-@keyframes rb{to{width:100%}}.rule button{background:#fff;color:#2f5bea}
+.rule{position:fixed;inset:0;z-index:20;background:radial-gradient(120% 80% at 50% 0%,#232a36 0%,#14171d 55%,#0f1115 100%);color:#eef0f4;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top)) max(26px,7vw) calc(28px + env(safe-area-inset-bottom));transition:opacity .3s}
+.rule.out{opacity:0}
+.rule-top{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:#9aa3b2}
+.rule-top b{color:#c9a96e;font-weight:700}
+.rule-mid{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:640px;width:100%;margin:0 auto}
+.rule-q{font:800 110px/0.6 Georgia,serif;color:#c9a96e;opacity:.9;height:44px}
+.rule-t{font-size:clamp(34px,9.5vw,58px);line-height:1.12;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.rule-line{width:56px;height:3px;background:#c9a96e;border-radius:2px;margin:26px 0 0}
+.rule-bot{max-width:640px;width:100%;margin:0 auto;display:flex;align-items:center;gap:16px}
+.rule-bar{flex:1;height:3px;background:#ffffff1f;border-radius:2px;overflow:hidden}
+.rule-bar i{display:block;height:100%;width:0;background:#c9a96e;animation:rb 5s linear forwards}
+@keyframes rb{to{width:100%}}
+.rule button{background:transparent;color:#eef0f4;border:1px solid #ffffff38;min-height:46px;padding:0 20px;border-radius:23px;font-size:15px}
 @media(prefers-reduced-motion:reduce){.rule-bar i{animation:none;width:100%}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -529,17 +538,16 @@ const RULES=[
 'Сегодня — лучший день, чтобы стать немного лучше.'
 ];
 function dailyRule(){
- const t=todayIso();let seen='';try{seen=localStorage.getItem('db-rule')||''}catch(e){}
- if(seen===t)return;
- const day=Math.floor((new Date(t+'T00:00')-new Date(t.slice(0,4)+'-01-01T00:00'))/864e5);
- const rule=RULES[day%RULES.length];
+ if(document.querySelector('.rule'))return;
+ const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date(t.slice(0,4)+'-01-01T00:00'))/864e5),rule=RULES[day%RULES.length];
  const o=document.createElement('div');o.className='rule';o.setAttribute('role','dialog');o.setAttribute('aria-label','Правило дня');
- o.innerHTML=`<div class="rule-in"><div class="rule-k">Правило дня</div><p class="rule-t"></p><div class="rule-d"></div><div class="rule-bar"><i></i></div><button class="g" type="button">Начать день</button></div>`;
+ o.innerHTML=`<div class="rule-top"><b>Правило дня</b><span class="rule-d"></span></div><div class="rule-mid"><div class="rule-q" aria-hidden="true">“</div><p class="rule-t"></p><div class="rule-line"></div></div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
  o.querySelector('.rule-t').textContent=rule;
- o.querySelector('.rule-d').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ const ds=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});o.querySelector('.rule-d').textContent=ds[0].toUpperCase()+ds.slice(1);
  document.body.appendChild(o);
- const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),250);try{localStorage.setItem('db-rule',t)}catch(e){}};
+ const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),300)};
  o.querySelector('button').onclick=close;setTimeout(close,5000)}
+let ruleAway=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)ruleAway=Date.now();else if(ruleAway&&Date.now()-ruleAway>60000)dailyRule()});
 function render(){
  const tb=document.querySelector('.tabs'),lb=document.getElementById('lockbtn'),ap=document.getElementById('app');
  if(!UID||recovery){ap.innerHTML=authView();tb.hidden=true;lb.hidden=true;return}
