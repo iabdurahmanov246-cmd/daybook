@@ -217,6 +217,41 @@ async function dailyFor(user_id: string, chat_id: number) {
   }
   if (ll.length) msgs.push("⚠️ Лимиты на месяц\n" + ll.join("\n"));
 
+  // Регулярные платежи: накануне и в день оплаты
+  const B = docs.bills;
+  if (B?.items?.length) {
+    const paid: string[] = B.paid?.[month] ?? [];
+    const [yy, mm] = month.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const bl: string[] = [];
+    for (const b of B.items) {
+      if (paid.includes(b.id)) continue;
+      const d = `${month}-${String(Math.min(+b.day || 1, lastDay)).padStart(2, "0")}`;
+      const diff = Math.round((new Date(d + "T00:00:00Z").getTime() - new Date(today + "T00:00:00Z").getTime()) / 864e5);
+      if (diff !== 0 && diff !== 1) continue;
+      const key = `bill:${month}:${b.id}:${diff}`;
+      if (notify[key]) continue;
+      notify[key] = today;
+      bl.push(`• ${diff === 0 ? "Сегодня" : "Завтра"}: ${b.name} — ${fmt(+b.amt || 0)} сум`);
+    }
+    if (bl.length) msgs.push("💳 Регулярные платежи\n" + bl.join("\n"));
+  }
+
+  // Документы машины: за 30, 7, 1 день, в день окончания и после
+  const CD = docs.cardocs?.items ?? [];
+  const cl: string[] = [];
+  for (const x of CD) {
+    if (!x.exp) continue;
+    const days = Math.round((new Date(x.exp + "T00:00:00Z").getTime() - new Date(today + "T00:00:00Z").getTime()) / 864e5);
+    const lv = days < 0 ? "over" : days === 0 ? "0" : days <= 1 ? "1" : days <= 7 ? "7" : days <= 30 ? "30" : "";
+    if (!lv) continue;
+    const key = `cdoc:${x.id}:${x.exp}:${lv}`;
+    if (notify[key]) continue;
+    notify[key] = today;
+    cl.push(`• ${x.name} — ${days < 0 ? `просрочено на ${-days} дн.` : days === 0 ? "истекает сегодня" : `осталось ${days} дн.`}`);
+  }
+  if (cl.length) msgs.push("📄 Документы машины\n" + cl.join("\n"));
+
   if (today.endsWith("-01")) {
     const pm = addMonths(month, -1);
     const key = `rep:${pm}`;
