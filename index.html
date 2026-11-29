@@ -137,6 +137,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .ub .uv{font-size:12px;height:18px;text-align:center}.ub .um{font-size:13px;height:20px;text-align:center;margin-top:4px}
 .ucol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:var(--bg);border-radius:10px;overflow:hidden;opacity:.45}
 .ucol i{display:block;width:100%}.ub.on .ucol{opacity:1}.ub.on .um,.ub.on .uv{color:var(--ink);font-weight:700}
+.cv{display:flex;align-items:center;gap:8px;margin-top:4px;min-height:28px}.cv .cvb{padding:3px 10px;min-height:28px;font-size:13px;border-radius:14px;background:transparent;color:var(--mute);border:1px solid var(--line);box-shadow:none;width:auto}.cv .cvb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.cvh{color:var(--mute);font-size:12.5px}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -222,7 +223,7 @@ function carStat(it,odo){
 function opts(scope,type,sel){return CATS[scope][type].map(c=>`<option${c===sel?' selected':''}>${esc(c)}</option>`).join('')}
 function txForm(scope){return `<form class="txf" data-f="tx" data-s="${scope}">
  <div class="seg w"><label><input type="radio" name="type" value="out" checked><span>Расход</span></label><label><input type="radio" name="type" value="in"><span>Доход</span></label></div>
- <div class="add w" style="margin:0"><input name="amt" inputmode="decimal" placeholder="Сумма" required aria-label="Сумма"><select name="cur" style="width:5em;flex:none" aria-label="Валюта"><option value="uzs">сум</option><option value="usd">$</option></select></div>
+ <div class="add w" style="margin:0"><input name="amt" inputmode="numeric" data-m="1" placeholder="Сумма" required aria-label="Сумма"></div>
  <select name="cat" aria-label="Категория">${opts(scope,'out')}</select>
  <select name="acc" aria-label="Счёт">${accOpts('cash')}</select>
  <input type="date" name="d" value="${todayIso()}" aria-label="Дата">
@@ -281,7 +282,7 @@ function billsCard(){
  return `<section class="card"><h2>Регулярные платежи</h2>${list.length?`<p class="mute" style="margin-top:0">Осталось оплатить в этом месяце: <b class="num ${left?'out':'in'}">${left?fmt(left):'всё оплачено'}</b></p>${list.map(row).join('')}`:'<p class="mute" style="margin-top:0">Связь, интернет, кредит, подписки — добавьте один раз, и они будут появляться каждый месяц. Бот напомнит накануне.</p>'}
  <details><summary>${list.length?'Добавить или удалить':'+ Добавить платёж'}</summary><form class="grid2" data-f="bill" style="margin-top:8px">
  <div class="w"><label>Название</label><input name="name" required placeholder="Например: Интернет Uzonline"></div>
- <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" required></div><div><label>Число месяца</label><input name="day" inputmode="numeric" data-raw="1" required placeholder="1–31"></div>
+ <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" required></div><div><label>Число месяца</label><input name="day" inputmode="numeric" data-raw="1" required placeholder="1–31"></div>
  <div><label>Категория</label><select name="cat">${CATS.personal.out.map(c=>`<option${c==='Связь и интернет'?' selected':''}>${esc(c)}</option>`).join('')}</select></div><div><label>Счёт</label><select name="acc">${accOpts('card')}</select></div>
  <button class="w">Добавить платёж</button></form>
  ${((docs.bills&&docs.bills.items)||[]).map(b=>`<div class="tx"><div class="t">${esc(b.name)}<small>${+b.day}-го числа · ${fmt(b.amt)} сум</small></div><button class="ic" data-a="billdel" data-id="${esc(b.id)}" aria-label="Удалить платёж">×</button></div>`).join('')}</details></section>`}
@@ -293,11 +294,11 @@ function goalsCard(){
   if(g.due&&rest>0){const ms=Math.max(1,(new Date(g.due+'T00:00').getFullYear()-new Date().getFullYear())*12+new Date(g.due+'T00:00').getMonth()-new Date().getMonth());need=`Откладывать по <b class="num">${fmt(rest/ms)}</b> в месяц до ${esc(fD(new Date(g.due+'T00:00')))}`}
   return `<div class="lim${p>=1?'':''}"><div class="row"><span class="sp" style="font-weight:600">${esc(g.name)}</span><span class="num">${fmt(g.saved||0)} <span class="mute">из ${fmt(g.target)}</span></span></div><div class="meter goal"><i style="width:${p*100}%"></i></div>
   <div class="mute" style="font-size:13px">${p>=1?'Цель достигнута!':need||'Осталось '+fmt(rest)}</div>
-  <form class="add" data-f="goaladd" data-id="${esc(g.id)}" style="margin:6px 0 4px"><input name="amt" inputmode="numeric" placeholder="Пополнить на…" aria-label="Сумма пополнения"><button class="g">+</button><button type="button" class="ic" data-a="goaldel" data-id="${esc(g.id)}" aria-label="Удалить цель">×</button></form></div>`};
+  <form class="add" data-f="goaladd" data-id="${esc(g.id)}" style="margin:6px 0 4px"><input name="amt" inputmode="numeric" data-m="1" placeholder="Пополнить на…" aria-label="Сумма пополнения"><button class="g">+</button><button type="button" class="ic" data-a="goaldel" data-id="${esc(g.id)}" aria-label="Удалить цель">×</button></form></div>`};
  return `<section class="card"><h2>Цели накоплений</h2>${G.map(row).join('')||'<p class="mute" style="margin-top:0">Например: «Ремонт машины — 5 000 000 к марту». Приложение посчитает, сколько откладывать в месяц.</p>'}
  <details><summary>+ Новая цель</summary><form class="grid2" data-f="goal" style="margin-top:8px"><div class="w"><label>Цель</label><input name="name" required></div>
- <div><label>Сумма, сум</label><input name="target" inputmode="numeric" required></div><div><label>К дате</label><input type="date" name="due"></div>
- <div class="w"><label>Уже накоплено</label><input name="saved" inputmode="numeric" placeholder="0"></div><button class="w">Создать цель</button></form></details></section>`}
+ <div><label>Сумма, сум</label><input name="target" inputmode="numeric" data-m="1" required></div><div><label>К дате</label><input type="date" name="due"></div>
+ <div class="w"><label>Уже накоплено</label><input name="saved" inputmode="numeric" data-m="1" placeholder="0"></div><button class="w">Создать цель</button></form></details></section>`}
 function freeToSpend(l){
  const t=todayIso();if(month!==t.slice(0,7))return '';
  const inc=sum(l.filter(x=>x.s==='personal'),'in'),out=sum(l.filter(x=>x.s==='personal'||x.s==='car'),'out');
@@ -379,7 +380,7 @@ function limitsCard(l){
  const spent=c=>l.filter(t=>t.s==='personal'&&t.type==='out'&&t.cat===c).reduce((a,t)=>a+(+t.amt||0),0);
  const rows=cats.map(c=>{const s=spent(c),mx=+L[c],p=s/mx,cl=p>=1?'over':p>=.8?'soon':'';return `<div class="lim ${cl}"><div class="row"><span class="sp">${esc(c)}</span><span class="num">${fmt(s)} <span class="mute">из ${fmt(mx)}</span></span><button class="ic" data-a="limdel" data-v="${esc(c)}" aria-label="Убрать лимит">×</button></div><div class="meter"><i style="width:${Math.min(100,p*100)}%"></i></div></div>`}).join('');
  return `<section class="card"><h2>Лимиты на месяц</h2>${rows||'<p class="mute" style="margin-top:0">Задайте сумму на категорию — приложение и бот предупредят при 80% и 100%.</p>'}
- <form class="add" data-f="limit"><select name="cat" aria-label="Категория" style="flex:1.3">${CATS.personal.out.map(c=>`<option>${esc(c)}</option>`).join('')}</select><input name="amt" inputmode="numeric" placeholder="Сумма" aria-label="Лимит"><button>OK</button></form></section>`}
+ <form class="add" data-f="limit"><select name="cat" aria-label="Категория" style="flex:1.3">${CATS.personal.out.map(c=>`<option>${esc(c)}</option>`).join('')}</select><input name="amt" inputmode="numeric" data-m="1" placeholder="Сумма" aria-label="Лимит"><button>OK</button></form></section>`}
 function debtsCard(){
  const D=((docs.debts&&docs.debts.items)||[]),act=D.filter(d=>!d.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),old=D.filter(d=>d.done),t0=todayIso();
  const owe=act.filter(d=>d.dir==='gave').reduce((a,d)=>a+(+d.amt||0),0),iowe=act.filter(d=>d.dir==='took').reduce((a,d)=>a+(+d.amt||0),0);
@@ -390,7 +391,7 @@ function debtsCard(){
  <details><summary>+ Записать долг</summary><form class="grid2" data-f="debt" style="margin-top:8px">
  <div class="seg w"><label><input type="radio" name="dir" value="gave" checked><span>Я дал в долг</span></label><label><input type="radio" name="dir" value="took"><span>Я взял в долг</span></label></div>
  <div class="w"><label>Кто</label><input name="who" required placeholder="Имя"></div>
- <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" required></div>
+ <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" required></div>
  <div><label>Вернуть до</label><input type="date" name="due"></div>
  <div class="w"><label>Комментарий</label><input name="note"></div>
  <button class="w">Сохранить</button></form></details></section>`}
@@ -418,7 +419,7 @@ function fuelCard(){
  return `<section class="card"><h2>Заправки</h2>${stats?`<div class="money3" style="margin:0 0 10px">${stats}</div>`:'<p class="mute" style="margin-top:0">Записывайте каждую заправку с пробегом — после второй приложение посчитает расход на 100 км и стоимость километра.</p>'}
  <form class="grid2" data-f="fuel"><div><label>Топливо</label><select name="fuel">${Object.keys(FUELS).map(f=>`<option>${f}</option>`).join('')}</select></div>
  <div><label>Количество (л / м³)</label><input name="qty" inputmode="decimal" required></div>
- <div><label>Оплата</label><select name="acc">${accOpts('card')}</select></div><div><label>Сумма, сум</label><input name="sum" inputmode="numeric" required></div>
+ <div><label>Оплата</label><select name="acc">${accOpts('card')}</select></div><div><label>Сумма, сум</label><input name="sum" inputmode="numeric" data-m="1" required></div>
  <div><label>Пробег, км</label><input name="odo" inputmode="numeric" value="${c.odo||''}" required></div>
  <div class="w"><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
  <label class="w chk"><input type="checkbox" name="full" checked> Полный бак (до отсечки)</label>
@@ -447,11 +448,11 @@ function walletCard(){
  <div class="wrow wtot"><span class="sp">Всего${stashOpen?'':' (без заначки)'}</span><b class="num">${total<0?'−':''}${fmt(Math.abs(total))}</b></div>${usd(total)}
  <details><summary>Перевод между счетами</summary><form class="grid2" data-f="transfer" style="margin-top:8px">
  <div><label>Откуда</label><select name="from">${accOpts('card')}</select></div><div><label>Куда</label><select name="to">${accOpts('cash')}</select></div>
- <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" required></div><div><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
+ <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" required></div><div><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
  <div class="w"><label>Комментарий</label><input name="note" placeholder="Например: снял в банкомате"></div><button class="w">Перевести</button></form></details>
  <details><summary>Начальные остатки</summary><p class="mute" style="font-size:14px;margin:6px 0">Сколько было на каждом счёте до начала учёта. Дальше остаток считается сам по доходам и расходам.</p>
- <form class="grid2" data-f="accstart"><div><label>Наличные</label><input name="cash" inputmode="numeric" value="${+st.cash||''}"></div><div><label>Карта</label><input name="card" inputmode="numeric" value="${+st.card||''}"></div>
- ${stashOpen?`<div class="w"><label>Заначка</label><input name="stash" inputmode="numeric" value="${+st.stash||''}"></div>`:''}<button class="w">Сохранить остатки</button></form></details></section>`}
+ <form class="grid2" data-f="accstart"><div><label>Наличные</label><input name="cash" inputmode="numeric" data-m="1" value="${+st.cash||''}"></div><div><label>Карта</label><input name="card" inputmode="numeric" data-m="1" value="${+st.card||''}"></div>
+ ${stashOpen?`<div class="w"><label>Заначка</label><input name="stash" inputmode="numeric" data-m="1" value="${+st.stash||''}"></div>`:''}<button class="w">Сохранить остатки</button></form></details></section>`}
 const UTIL=['Электроэнергия','Газ','Холодная вода','Вывоз мусора'],UCOL=['#7a4f15','#a9792f','#d2a95f','#ecd3a3','#9aa1ad'];
 let utilMonth='';
 function utilCard(){
@@ -484,16 +485,16 @@ function loansCard(){
   <div class="meter goal"><i style="width:${i.total?Math.min(100,i.paid/i.total*100):0}%"></i></div>
   <div class="mute" style="font-size:13px">Выплачено ${fmt(i.paid)} из ${fmt(i.total)} сум${+L.rate?` · ${esc(String(L.rate))}% годовых`:''}</div>
   ${i.done?'':`<div class="row" style="margin-top:6px"><span class="sp" style="font-size:14px">Платёж <b class="num">${fmt(i.pay)} сум</b> · ${+L.day||1}-го числа${i.end?`<br><span class="mute">Осталось ${i.nLeft} плат. — до ${esc(i.end)}</span>`:''}</span>${i.paidThis?'<span class="paid" aria-label="Оплачено в этом месяце">✓</span>':`<button class="${late?'':'g'}" data-a="loanpay" data-id="${esc(L.id)}">${late?'Просрочен':'Внести'}</button>`}</div>`}
-  ${open?`<form class="post" data-f="loanpay" data-id="${esc(L.id)}" style="margin-top:8px"><div class="grid2"><div><label>Сумма, сум</label><input name="amt" inputmode="numeric" value="${i.pay||''}" required></div><div><label>Дата</label><input type="date" name="d" value="${t}"></div><div class="w"><label>Откуда</label><select name="acc">${accOpts(L.acc||'card')}</select></div></div><div class="btns" style="margin-top:0"><button>Записать платёж</button><button type="button" class="g" data-a="loanpay" data-id="${esc(L.id)}">Отмена</button></div></form>`:''}
+  ${open?`<form class="post" data-f="loanpay" data-id="${esc(L.id)}" style="margin-top:8px"><div class="grid2"><div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" value="${i.pay||''}" required></div><div><label>Дата</label><input type="date" name="d" value="${t}"></div><div class="w"><label>Откуда</label><select name="acc">${accOpts(L.acc||'card')}</select></div></div><div class="btns" style="margin-top:0"><button>Записать платёж</button><button type="button" class="g" data-a="loanpay" data-id="${esc(L.id)}">Отмена</button></div></form>`:''}
   <details><summary>История и настройки</summary>${(L.payments||[]).slice().reverse().map(p=>`<div class="tx"><div class="t">${esc(fD(new Date(p.d+'T00:00')))} ${new Date(p.d+'T00:00').getFullYear()}</div><b class="num out">${fmt(p.amt)}</b></div>`).join('')||'<p class="mute">Платежей через приложение пока не было.</p>'}
   <button type="button" class="danger" data-a="loandel" data-id="${esc(L.id)}" style="margin-top:8px">Удалить кредит</button></details></div>`};
  return `<section class="card"><h2>Кредиты</h2>${LS.length?`<div class="money3" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px"><div><small>Общий долг</small><b class="num out">${fmt(debt)}</b>${usd(debt)}</div><div><small>Платежи в месяц</small><b class="num">${fmt(monthly)}</b></div></div>${infos.map(row).join('')}`:'<p class="mute" style="margin-top:0">Добавьте кредит или рассрочку — приложение покажет остаток, дату окончания, а бот напомнит о платеже накануне.</p>'}
  <details><summary>+ Добавить кредит</summary><form class="grid2" data-f="loan" style="margin-top:8px">
  <div class="w"><label>Название</label><input name="name" required placeholder="Например: Автокредит, Рассрочка телефон"></div>
- <div><label>Банк</label><input name="bank" placeholder="SQB"></div><div><label>Сумма кредита</label><input name="amount" inputmode="numeric" required></div>
+ <div><label>Банк</label><input name="bank" placeholder="SQB"></div><div><label>Сумма кредита</label><input name="amount" inputmode="numeric" data-m="1" required></div>
  <div><label>Ставка, % годовых</label><input name="rate" inputmode="decimal" placeholder="0 — рассрочка"></div><div><label>Срок, мес.</label><input name="term" inputmode="numeric" data-raw="1" required></div>
- <div><label>Платёж в месяц</label><input name="pay" inputmode="numeric" placeholder="Посчитаем сами"></div><div><label>День платежа</label><input name="day" inputmode="numeric" data-raw="1" placeholder="1–31" required></div>
- <div><label>Уже выплачено</label><input name="paid" inputmode="numeric" placeholder="0"></div><div><label>Платить с</label><select name="acc">${accOpts('card')}</select></div>
+ <div><label>Платёж в месяц</label><input name="pay" inputmode="numeric" data-m="1" placeholder="Посчитаем сами"></div><div><label>День платежа</label><input name="day" inputmode="numeric" data-raw="1" placeholder="1–31" required></div>
+ <div><label>Уже выплачено</label><input name="paid" inputmode="numeric" data-m="1" placeholder="0"></div><div><label>Платить с</label><select name="acc">${accOpts('card')}</select></div>
  <button class="w">Добавить кредит</button></form></details></section>`}
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
@@ -520,7 +521,7 @@ function vCar(){
 let svcOpen='';
 function svcForm(it,c){return `<form class="post" data-f="svcdone" data-id="${esc(it.id)}" style="margin-top:8px">
  <div class="grid2"><div><label>Дата</label><input type="date" name="d" value="${todayIso()}" required></div><div><label>Пробег (одометр), км</label><input name="odo" inputmode="numeric" value="${c.odo||''}" placeholder="Например 85400"></div>
- <div><label>Стоимость, сум</label><input name="sum" inputmode="numeric" placeholder="Необязательно"></div><div><label>Оплата</label><select name="acc">${accOpts('cash')}</select></div>
+ <div><label>Стоимость, сум</label><input name="sum" inputmode="numeric" data-m="1" placeholder="Необязательно"></div><div><label>Оплата</label><select name="acc">${accOpts('cash')}</select></div>
  <div class="w"><label>Комментарий</label><input name="note" placeholder="Например: масло 5W-30, сервис на Чиланзаре"></div></div>
  <button>Записать</button></form>`}
 function itemForm(it){return `<form class="grid2" data-f="citem" data-id="${esc(it.id||'')}" style="margin-top:8px">
@@ -781,7 +782,7 @@ function render(){
  app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
  for(const k in keep){const x=document.getElementById(k);if(x&&!x.value)x.value=keep[k]}lastForm=null;
- app.querySelectorAll('input[inputmode=numeric],input[inputmode=decimal]').forEach(x=>fmtInput(x,false));
+ curSetup(app);app.querySelectorAll('input[inputmode=numeric],input[inputmode=decimal]').forEach(x=>fmtInput(x,false));
  if(fid){const e=document.getElementById(fid);if(e)e.focus()}
  pending=false}
 
@@ -826,6 +827,7 @@ document.addEventListener('click',e=>{
  if(A==='cdocdel'){const pv={cardocs:clone(docs.cardocs)},D=clone(docs.cardocs)||{items:[]};D.items=(D.items||[]).filter(x=>x.id!==id);put('cardocs',D);showUndo('Документ удалён',pv);return}
  if(A==='utilm'){utilMonth=b.dataset.v;render();return}
  if(A==='forceupd'){toast('Обновляю…');Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))):0,window.caches?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0]).finally(()=>location.replace(location.pathname+'?u='+Date.now()));return}
+ if(A==='cur'){const x=b.parentNode.previousElementSibling;if(!x)return;const k=curKey(x),u=CURS[k]!=='usd';CURS[k]=u?'usd':'uzs';if(u&&!RATE)toast('Курс $ загружается…');x.inputMode=u?'decimal':'numeric';b.classList.toggle('on',u);b.textContent=(u?'$':'сум')+' ⇄';b.setAttribute('aria-label','Валюта суммы: '+(u?'доллары':'сумы')+', нажмите чтобы сменить');curHint(x);x.focus();return}
  if(A==='loanpay'){loanPay=loanPay===id?'':id;render();return}
  if(A==='loandel'){const pv={loans:clone(docs.loans)},LS=clone(docs.loans)||{items:[]};LS.items=(LS.items||[]).filter(x=>x.id!==id);put('loans',LS);showUndo('Кредит удалён',pv);return}
  if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
@@ -859,6 +861,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
  const f=e.target;e.preventDefault();lastForm=f;const F=f.dataset.f,v=n=>(f.elements[n]?f.elements[n].value:'').trim(),n=s=>+String(s).replace(/\s/g,'').replace(',','.');
+ f._usd=null;{const us=[...f.querySelectorAll('input[data-m]')].filter(x=>CURS[curKey(x)]==='usd'&&x.value.trim());if(us.length){if(!RATE){toast('Курс $ ещё не загрузился — попробуйте через пару секунд');return}f._usd={};us.forEach(x=>{const a=n(x.value);f._usd[x.name]=a.toLocaleString('ru-RU',{maximumFractionDigits:2});x.value=String(Math.round(a*RATE))})}}
  if(F==='pinset'){setPin(v('p1'),v('p2')).then(ok=>ok&&toast('Блокировка включена'));return}
  if(F==='pinchg'){checkPin(v('old')).then(async ok=>{if(!ok){toast('Неверный текущий PIN');return}if(await setPin(v('p1'),v('p2')))toast('PIN изменён')});return}
  if(F==='pinoff'){checkPin(v('old')).then(ok=>{if(!ok){toast('Неверный PIN');return}recCode='';delDoc('sec');toast('Блокировка отключена')});return}
@@ -905,7 +908,7 @@ document.addEventListener('submit',e=>{
  if(F==='qtask'){const p=parseTask(v('t'));if(!p.t){toast('Напишите текст задачи');return}const tmv=p.tm||v('tm'),task={id:uid(),t:p.t,done:false,pr:p.pr,rep:p.rep,tm:tmv};f.elements.tm.value='';f.elements.t.value='';const dt=p.date||addD(ws,+v('d')||0);addTaskAt(dt,task);toast('Задача добавлена: '+fD(dt)+(tmv?' в '+tmv:'')+(p.pr?' · '+PRN[p.pr].toLowerCase():'')+(p.rep?' · '+REPN[p.rep]:''));return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
- if(F==='tx'){let amt=n(v('amt'));if(!(amt>0)){toast('Введите сумму');return}let note=v('note');if(v('cur')==='usd'){if(!RATE){toast('Курс $ ещё не загрузился');return}note=(note?note+' · ':'')+'$'+amt;amt=Math.round(amt*RATE)}const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};
+ if(F==='tx'){let amt=n(v('amt'));if(!(amt>0)){toast('Введите сумму');return}let note=v('note');if(f._usd&&f._usd.amt)note=(note?note+' · ':'')+'$'+f._usd.amt;const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};
   doc.tx.push({id:uid(),ts:Date.now(),s:f.dataset.s,type:f.querySelector('[name=type]:checked').value,amt,cat:v('cat'),acc:v('acc')||'cash',d,note});put(m,doc);toast('Добавлено: '+fmt(amt)+' сум');return}
  if(F==='limit'){const c=v('cat'),a=n(v('amt')),L=clone(docs.limits)||{items:{}};L.items=L.items||{};if(a>0)L.items[c]=a;else delete L.items[c];put('limits',L);toast(a>0?'Лимит установлен':'Лимит убран');return}
  if(F==='debt'){const a=n(v('amt')),who=v('who');if(!who||!(a>0)){toast('Укажите кто и сумму');return}const D=clone(docs.debts)||{items:[]};D.items=D.items||[];D.items.push({id:uid(),dir:f.querySelector('[name=dir]:checked').value,who,amt:a,due:v('due'),note:v('note'),d:todayIso(),done:false});put('debts',D);toast('Долг записан');return}
@@ -923,12 +926,19 @@ document.addEventListener('change',e=>{
  if(t.dataset.r!==undefined){const w=getWeek(ws),i=+t.dataset.r;w.refl[i]=w.refl[i]||{};if((w.refl[i][t.dataset.k]||'')===t.value)return;w.refl[i][t.dataset.k]=t.value;put(wid(ws),w);return}
  if(t.dataset.pn){const p=getProj(proj);if(p.note===t.value)return;p.note=t.value;put('p-'+proj,p)}
 });
+const CURS={};
+function curKey(x){const f=x.form;return (f?(f.dataset.f||'')+':'+(f.dataset.id||f.dataset.s||''):'')+':'+x.name}
+function curHint(x){const h=x.parentNode.querySelector('.cvh');if(!h)return;const a=+String(x.value).replace(/\s/g,'').replace(',','.')||0,usdM=CURS[curKey(x)]==='usd';
+ h.textContent=!a?'':!RATE?'':usdM?'≈ '+fmt(a*RATE)+' сум':'≈ $'+(a/RATE).toLocaleString('ru-RU',{maximumFractionDigits:a/RATE<100?2:0})}
+function curSetup(root){root.querySelectorAll('input[data-m]').forEach(x=>{if(x.dataset.cv)return;x.dataset.cv=1;const u=CURS[curKey(x)]==='usd';
+ const w=document.createElement('div');w.className='cv';w.innerHTML=`<button type="button" class="cvb${u?' on':''}" data-a="cur" aria-label="Валюта суммы: ${u?'доллары':'сумы'}, нажмите чтобы сменить">${u?'$':'сум'} ⇄</button><small class="cvh"></small>`;
+ x.insertAdjacentElement('afterend',w);if(u)x.inputMode='decimal';curHint(x)})}
 function fmtInput(t,keepCaret){if(!t||t.tagName!=='INPUT'||t.type==='password'||t.dataset.raw||!(t.inputMode==='numeric'||t.inputMode==='decimal'))return;
  const raw=t.value;if(!raw)return;const pos=keepCaret?t.selectionStart:raw.length,before=raw.slice(0,pos).replace(/[^\d,.]/g,'').length;
  const parts=raw.replace(/\s/g,'').split(/[.,]/),int=(parts[0]||'').replace(/\D/g,''),dec=parts.length>1?','+(parts[1]||'').replace(/\D/g,'').slice(0,2):'';
  const f=int.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+dec;if(f===raw)return;t.value=f;
  if(keepCaret){let c=0,i=0;while(i<f.length&&c<before){if(/[\d,]/.test(f[i]))c++;i++}try{t.setSelectionRange(i,i)}catch(e){}}}
-document.addEventListener('input',e=>{fmtInput(e.target,true)},true);
+document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.dataset&&e.target.dataset.m)curHint(e.target)},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать: «завтра», «в пятницу», «5.12», «15:00», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
@@ -943,7 +953,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='20 · 29.11';
+const APPV='21 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -998,7 +1008,7 @@ function inboxCard(){
  return `<section class="card alert"><h2>Входящие (${INBOX.length})</h2><p class="mute" style="margin-top:0">Из уведомлений банка и сообщений боту. Проверьте и запишите.</p>${INBOX.map(x=>`<div class="svc" data-in="${esc(x.id)}">
  <div class="mute" style="font-size:13px">${esc(new Date(x.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${x.source==='sqb'?'SQB':'Telegram'}</div>
  <div style="margin:4px 0 8px;overflow-wrap:anywhere">${esc(x.text)}</div>
- <div class="grid2"><input name="amt" inputmode="decimal" value="${esc(x.amount??'')}" aria-label="Сумма"><select name="type" aria-label="Тип"><option value="out"${x.type!=='in'?' selected':''}>Расход</option><option value="in"${x.type==='in'?' selected':''}>Доход</option></select>
+ <div class="grid2"><input name="amt" inputmode="decimal" data-m="1" value="${esc(x.amount??'')}" aria-label="Сумма"><select name="type" aria-label="Тип"><option value="out"${x.type!=='in'?' selected':''}>Расход</option><option value="in"${x.type==='in'?' selected':''}>Доход</option></select>
  <select name="scope" aria-label="Раздел">${Object.entries(SCOPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select name="cat" aria-label="Категория">${opts('personal',x.type==='in'?'in':'out')}</select><select name="acc" aria-label="Счёт" class="w">${accOpts(x.source==='sqb'?'card':'cash')}</select>
  <button data-a="inrec" data-id="${esc(x.id)}">Записать</button><button class="g" data-a="indel" data-id="${esc(x.id)}">Удалить</button></div></div>`).join('')}</section>`}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
