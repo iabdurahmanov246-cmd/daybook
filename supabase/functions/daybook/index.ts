@@ -332,6 +332,47 @@ Deno.serve(async (req) => {
       return j({ ok: true, sent });
     }
 
+    // Напоминания о задачах со временем: за 1 час и за 30 минут (запуск каждые 5 минут)
+    if (a === "remind") {
+      const body = await req.json().catch(() => ({}));
+      const { data: cfg } = await db.from("daybook_cfg").select("value").eq("key", "cron").maybeSingle();
+      if (!cfg || body.k !== cfg.value) return j({ ok: false }, 403);
+      if (!TOKEN) return j({ ok: true, skipped: "no_token" });
+      const now = new Date(Date.now() + 5 * 3600e3);
+      const today = now.toISOString().slice(0, 10);
+      const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+      const dow = (now.getUTCDay() + 6) % 7;
+      const mon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dow)).toISOString().slice(0, 10);
+      const { data: rows } = await db.from("daybook_tg").select("user_id,chat_id").not("chat_id", "is", null);
+      let sent = 0;
+      for (const r of rows ?? []) {
+        const { data: ds } = await db.from("daybook_docs").select("id,data").eq("user_id", r.user_id).in("id", ["w" + mon, "tnotify"]);
+        const week = ds?.find((d: any) => d.id === "w" + mon)?.data;
+        const notifyDoc = ds?.find((d: any) => d.id === "tnotify")?.data;
+        const notify: Record<string, string> = Object.fromEntries(Object.entries(notifyDoc?.sent ?? {}).filter(([k]) => k.startsWith(`tr:${today}`))) as Record<string, string>;
+        const tasks: any[] = week?.days?.[dow] ?? [];
+        const lines: string[] = [];
+        for (const t of tasks) {
+          if (t.done || !t.tm || !/^\d{2}:\d{2}$/.test(t.tm)) continue;
+          const tmin = +t.tm.slice(0, 2) * 60 + +t.tm.slice(3);
+          const left = tmin - nowMin;
+          for (const off of [60, 30]) {
+            if (left <= off && left > off - 7) {
+              const key = `tr:${today}:${t.id}:${t.tm}:${off}`;
+              if (notify[key]) continue;
+              notify[key] = today;
+              lines.push(`⏰ ${off === 60 ? "Через 1 час" : "Через 30 минут"} (${t.tm}): ${t.t}`);
+            }
+          }
+        }
+        if (!lines.length) continue;
+        await tg("sendMessage", { chat_id: r.chat_id, text: lines.join("\n") });
+        sent += lines.length;
+        await db.from("daybook_docs").upsert({ user_id: r.user_id, id: "tnotify", data: { sent: notify }, updated_at: new Date().toISOString() });
+      }
+      return j({ ok: true, sent });
+    }
+
     // 3. Уведомления SQB с телефона
     if (a === "push") {
       const k = u.searchParams.get("k") ?? "";
