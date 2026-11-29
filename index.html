@@ -115,6 +115,12 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .task .ic.on{color:var(--acc)}
 .post{display:grid;gap:8px;background:var(--bg);border-radius:14px;padding:12px;margin:4px 0 8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 12px;font-size:14px;border-radius:19px}.chips button.on{background:var(--acc);color:#fff}
+.undo{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-size:15px;box-shadow:0 6px 24px #0004}
+.undo span{flex:1}.undo button{background:transparent;color:#8fb0ff;font-weight:700}
+@media(min-width:900px){.undo{bottom:24px}}
+.tmenu{display:flex;flex-wrap:wrap;gap:8px;background:var(--bg);border-radius:14px;padding:10px;margin:4px 0 8px}
+.tmenu .danger,.post .danger{background:transparent;color:var(--out);border:1px solid var(--out)}
+.tmenu p{width:100%;margin:0 0 4px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
 </style>
@@ -130,6 +136,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 </nav>
 <button id="lockbtn" class="lockbtn" data-a="secopen" aria-label="Защита входа" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>
 <div id="toast" role="status"></div>
+<div id="undo" class="undo" role="status" hidden><span></span><button type="button" id="undobtn">Отменить</button></div>
 <script>
 {
 const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -216,18 +223,24 @@ function catBars(list){
 function sum3(l){const i=sum(l,'in'),o=sum(l,'out');return `<div class="money3"><div><small>Доход</small><b class="num in">${fmt(i)}</b>${usd(i)}</div><div><small>Расход</small><b class="num out">${fmt(o)}</b>${usd(o)}</div><div><small>Итог</small><b class="num">${i-o<0?'−':''}${fmt(Math.abs(i-o))}</b>${usd(Math.abs(i-o))}</div></div>`}
 function carAlerts(){const c=getCar();return c.items.map(it=>({it,s:carStat(it,c.odo)})).filter(x=>x.s.lv)}
 
-let postKey='';
-const CLOCK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+let actKey='',actMode='menu';
+const DOTS='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 function taskRow(x,i,di){
- const k=i+':'+x.id,open=postKey===k;
+ const k=i+':'+x.id,open=actKey===k,a=`data-d="${i}" data-id="${esc(x.id)}"`;
  const note=x.post?`<small class="tnote">Отложено${x.post.n>1?' ×'+x.post.n:''} с ${esc(fD(new Date(x.post.from+'T00:00')))}${x.post.c?' · '+esc(x.post.c):''}</small>`:'';
- let h=`<div class="task${x.done?' done':''}"><label><input type="checkbox" data-a="tg" data-d="${i}" data-id="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.t)}${note}</span></label>${x.done?'':`<button class="ic${open?' on':''}" data-a="post" data-d="${i}" data-id="${esc(x.id)}" aria-label="Отложить" title="Отложить">${CLOCK}</button>`}<button class="ic" data-a="del" data-d="${i}" data-id="${esc(x.id)}" aria-label="Удалить">×</button></div>`;
- if(open){const base=new Date(di+'T00:00');
-  h+=`<form class="post" data-f="post" data-d="${i}" data-id="${esc(x.id)}"><div class="chips">${[[1,'Завтра'],[3,'Через 3 дня'],[7,'Через неделю'],[30,'Через месяц']].map(([n,l])=>`<button type="button" class="g" data-a="pq" data-v="${iso(addD(base,n))}">${l}</button>`).join('')}</div>
+ let h=`<div class="task${x.done?' done':''}"><label><input type="checkbox" data-a="tg" ${a}${x.done?' checked':''}><span>${esc(x.t)}${note}</span></label><button class="ic${open?' on':''}" data-a="tact" ${a} aria-label="Действия с задачей" aria-expanded="${open}">${DOTS}</button></div>`;
+ if(!open)return h;
+ const base=new Date(di+'T00:00');
+ if(actMode==='menu')h+=`<div class="tmenu">${x.done?'':`<button class="g" data-a="tmode" data-v="post">Отложить</button>`}<button class="g" data-a="tmode" data-v="edit">Изменить</button><button class="danger" data-a="tmode" data-v="del">Удалить</button><button class="g" data-a="tclose">Закрыть</button></div>`;
+ else if(actMode==='del')h+=`<div class="tmenu"><p>Удалить задачу «${esc(x.t)}»?</p><button class="danger" data-a="tdelok" ${a}>Да, удалить</button><button class="g" data-a="tclose">Отмена</button></div>`;
+ else if(actMode==='edit')h+=`<form class="post" data-f="tedit" ${a}><input id="te-${esc(x.id)}" name="t" value="${esc(x.t)}" required aria-label="Текст задачи"><div class="btns" style="margin-top:0"><button>Сохранить</button><button type="button" class="g" data-a="tclose">Отмена</button></div></form>`;
+ else h+=`<form class="post" data-f="post" ${a}><div class="chips">${[[1,'Завтра'],[3,'Через 3 дня'],[7,'Через неделю'],[30,'Через месяц']].map(([n,l])=>`<button type="button" class="g" data-a="pq" data-v="${iso(addD(base,n))}">${l}</button>`).join('')}</div>
   <label class="mute" style="font-size:13px">Новая дата</label><input type="date" name="to" value="${iso(addD(base,1))}" min="${iso(addD(base,1))}" required>
   <input name="c" id="pc-${esc(x.id)}" placeholder="Комментарий: почему откладываю" value="${esc(x.post&&x.post.c||'')}" autocomplete="off">
-  <div class="btns" style="margin-top:0"><button>Отложить</button><button type="button" class="g" data-a="post" data-d="${i}" data-id="${esc(x.id)}">Отмена</button></div></form>`}
+  <div class="btns" style="margin-top:0"><button>Отложить</button><button type="button" class="g" data-a="tclose">Отмена</button></div></form>`;
  return h}
+let undoT=null,undoPrev=null;
+function showUndo(msg,prev){undoPrev=prev;const u=document.getElementById('undo');u.querySelector('span').textContent=msg;u.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{u.hidden=true;undoPrev=null},7000)}
 function vWeek(){
  const w=getWeek(ws),we=addD(ws,6),t=todayIso();
  const counts=w.days.map(d=>[d.filter(x=>x.done).length,d.length]);
@@ -611,10 +624,14 @@ document.addEventListener('click',e=>{
   INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});put(m,doc);toast('Записано');return}
  if(A==='indel'){INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});render();return}
  if(A==='limdel'){const L=clone(docs.limits)||{items:{}};delete (L.items||{})[b.dataset.v];put('limits',L);return}
- if(A==='debtdone'||A==='debtdel'){const D=clone(docs.debts)||{items:[]};const k=(D.items||[]).findIndex(x=>x.id===id);if(k<0)return;if(A==='debtdone'){D.items[k].done=true;D.items[k].doneAt=todayIso();toast('Отмечено: вернули')}else D.items.splice(k,1);put('debts',D);return}
- if(A==='fueldel'){const fd=clone(docs.fuel)||{items:[]};const x=(fd.items||[]).find(i=>i.id===id);if(!x)return;fd.items=fd.items.filter(i=>i.id!==id);put('fuel',fd);const m='m'+x.d.slice(0,7),doc=clone(docs[m]);if(doc&&x.tx){doc.tx=doc.tx.filter(t=>t.id!==x.tx);put(m,doc)}toast('Заправка удалена');return}
+ if(A==='debtdone'||A==='debtdel'){const D=clone(docs.debts)||{items:[]};const k=(D.items||[]).findIndex(x=>x.id===id);if(k<0)return;if(A==='debtdone'){D.items[k].done=true;D.items[k].doneAt=todayIso();toast('Отмечено: вернули')}else D.items.splice(k,1);const pv={debts:clone(docs.debts)};put('debts',D);if(A==='debtdel')showUndo('Долг удалён',pv);return}
+ if(A==='fueldel'){const fd=clone(docs.fuel)||{items:[]};const x=(fd.items||[]).find(i=>i.id===id);if(!x)return;const pv={fuel:clone(docs.fuel),['m'+x.d.slice(0,7)]:clone(docs['m'+x.d.slice(0,7)])};fd.items=fd.items.filter(i=>i.id!==id);put('fuel',fd);const m='m'+x.d.slice(0,7),doc=clone(docs[m]);if(doc&&x.tx){doc.tx=doc.tx.filter(t=>t.id!==x.tx);put(m,doc)}showUndo('Заправка удалена',pv);return}
  if(A==='sendrep'){fn('report').then(r=>toast(r.ok?'Итоги отправлены в Telegram':r.error==='not_linked'?'Сначала подключите Telegram':'Ошибка — попробуйте ещё раз'));return}
- if(A==='post'){const k=b.dataset.d+':'+id;postKey=postKey===k?'':k;render();return}
+ if(A==='undo'){return}
+ if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
+ if(A==='tmode'){actMode=b.dataset.v;render();return}
+ if(A==='tclose'){actKey='';render();return}
+ if(A==='tdelok'){const i=+b.dataset.d,w=getWeek(ws),k=w.days[i].findIndex(x=>x.id===id);if(k<0)return;const pv={[wid(ws)]:clone(docs[wid(ws)])};w.days[i].splice(k,1);actKey='';put(wid(ws),w);showUndo('Задача удалена',pv);return}
  if(A==='pq'){const f=b.closest('form');if(f){f.elements.to.value=b.dataset.v;f.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b))}return}
  if(A==='dnew'){Object.assign(docS,{text:'',title:'',fileName:'',curId:null});render();return}
  if(A==='locknow'){relock();return}
@@ -629,16 +646,16 @@ document.addEventListener('click',e=>{
  if(A==='ddl'){dl(b.dataset.k,b.dataset.f);return}
  if(A==='dsave'){const k=b.dataset.k,t=docS[k]||'';if(!t.trim()){toast('Документ пустой');return}const did=docS.curId||'d-'+uid();docS.curId=did;put(did,{title:docTitle(k),text:t,ts:Date.now()});toast('Документ сохранён');return}
  if(A==='dopen'){const d=docs[id];if(!d)return;Object.assign(docS,{text:String(d.text||''),title:String(d.title||''),fileName:'',curId:id});render();scrollTo(0,0);return}
- if(A==='ddel'){delDoc(id);if(docS.curId===id)docS.curId=null;toast('Удалено');return}
+ if(A==='ddel'){const pv={[id]:clone(docs[id])};delDoc(id);if(docS.curId===id)docS.curId=null;showUndo('Документ удалён',pv);return}
  if(A==='tg'||A==='del'||A==='mv'){const i=+b.dataset.d,w=getWeek(ws),k=w.days[i].findIndex(x=>x.id===id);if(k<0)return;
   if(A==='tg')w.days[i][k].done=b.checked;
   else if(A==='del')w.days[i].splice(k,1);
   else{const [t]=w.days[i].splice(k,1);if(i<6){w.days[i+1].push(t)}else{const nw=getWeek(addD(ws,7));nw.days[0].push(t);put(wid(addD(ws,7)),nw)}toast(i<6?'Перенесено на '+DAYS[i+1].toLowerCase():'Перенесено на следующий понедельник')}
   put(wid(ws),w);return}
- if(A==='txdel'){const m=b.dataset.m,d=clone(docs[m]);if(!d)return;d.tx=d.tx.filter(t=>t.id!==id);put(m,d);toast('Запись удалена');return}
+ if(A==='txdel'){const m=b.dataset.m,d=clone(docs[m]);if(!d)return;d.tx=d.tx.filter(t=>t.id!==id);const pv={[m]:clone(docs[m])};put(m,d);showUndo('Запись удалена',pv);return}
  if(A==='cdone'){const c=getCar(),it=c.items.find(x=>x.id===id);if(!it)return;it.lastDate=todayIso();if(c.odo)it.lastKm=c.odo;put('car',c);toast('Отмечено: '+it.name);return}
  if(A==='cdel'){const c=getCar();c.items=c.items.filter(x=>x.id!==id);put('car',c);return}
- if(A==='ptg'||A==='pdel'){const p=getProj(proj),k=p.tasks.findIndex(x=>x.id===id);if(k<0)return;if(A==='ptg')p.tasks[k].done=b.checked;else p.tasks.splice(k,1);put('p-'+proj,p);return}
+ if(A==='ptg'||A==='pdel'){const p=getProj(proj),k=p.tasks.findIndex(x=>x.id===id);if(k<0)return;if(A==='ptg')p.tasks[k].done=b.checked;else p.tasks.splice(k,1);const pv={['p-'+proj]:clone(docs['p-'+proj])};put('p-'+proj,p);if(A==='pdel')showUndo('Задача удалена',pv);return}
 });
 document.addEventListener('submit',e=>{
  const f=e.target;e.preventDefault();lastForm=f;const F=f.dataset.f,v=n=>(f.elements[n]?f.elements[n].value:'').trim(),n=s=>+String(s).replace(/\s/g,'').replace(',','.');
@@ -652,12 +669,13 @@ document.addEventListener('submit',e=>{
   return}
  if(F==='newpass'){SB.auth.updateUser({password:f.elements.pass.value}).then(({error})=>{if(error){toast('Не удалось: '+error.message);return}recovery=false;toast('Пароль изменён');render()});return}
  if(F==='tgverify'){fn('verify',{code:v('code')}).then(r=>{if(r.ok){delete docs.sec;forgot=false;unlocked=true;toast('PIN сброшен — установите новый');openSec()}else toast(({wrong:'Неверный код',expired:'Код устарел — запросите новый',tries:'Слишком много попыток — запросите новый код'})[r.error]||'Ошибка — попробуйте ещё раз')});return}
+ if(F==='tedit'){const i=+f.dataset.d,id=f.dataset.id,t=v('t');if(!t)return;const w=getWeek(ws),x=w.days[i].find(y=>y.id===id);if(!x)return;x.t=t;actKey='';put(wid(ws),w);toast('Сохранено');return}
  if(F==='post'){const i=+f.dataset.d,id=f.dataset.id,to=v('to');if(!to){toast('Выберите дату');return}
   const src=getWeek(ws),k=src.days[i].findIndex(x=>x.id===id);if(k<0)return;const fromD=iso(addD(ws,i));if(to<=fromD){toast('Выберите дату позже');return}
-  const [t]=src.days[i].splice(k,1),c=v('c');t.post={from:(t.post&&t.post.from)||fromD,c,n:((t.post&&t.post.n)||0)+1,to};
-  const tw=monday(new Date(to+'T00:00')),tdi=(new Date(to+'T00:00').getDay()+6)%7;postKey='';
+  const pv={[wid(ws)]:clone(docs[wid(ws)])};const [t]=src.days[i].splice(k,1),c=v('c');t.post={from:(t.post&&t.post.from)||fromD,c,n:((t.post&&t.post.n)||0)+1,to};
+  const tw=monday(new Date(to+'T00:00')),tdi=(new Date(to+'T00:00').getDay()+6)%7;actKey='';pv[wid(tw)]=clone(docs[wid(tw)]);
   if(wid(tw)===wid(ws)){src.days[tdi].push(t);put(wid(ws),src)}else{put(wid(ws),src);const dst=getWeek(tw);dst.days[tdi].push(t);put(wid(tw),dst)}
-  toast('Отложено на '+fD(new Date(to+'T00:00'))+(c?' · '+c:''));return}
+  showUndo('Отложено на '+fD(new Date(to+'T00:00')),pv);return}
  if(F==='qtask'){const t=v('t');if(!t){toast('Напишите текст задачи');return}const i=+v('d')||0,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});f.elements.t.value='';put(wid(ws),w);toast('Задача добавлена: '+DAYS[i].toLowerCase());return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
@@ -690,6 +708,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   else{toast('Поддерживаются PDF, .docx и .txt');docS.fileName=''}
  }catch(er){toast('Не удалось прочитать файл — вставьте текст вручную');docS.fileName=''}
  render()});
+document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
