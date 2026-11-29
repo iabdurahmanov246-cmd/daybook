@@ -360,15 +360,22 @@ function vCar(){
  const c=getCar(),l=allTx().filter(t=>t.s==='car'),lm=l.filter(t=>t.d.startsWith(month));
  const items=c.items.map(it=>({it,s:carStat(it,c.odo)})).sort((a,b)=>b.s.ratio-a.s.ratio);
  return `<h1>Машина</h1><p class="mute" style="margin:-8px 0 12px">Chevrolet Cobalt</p><section class="card"><h2>Пробег</h2><form class="add" data-f="odo" style="margin:0"><input name="odo" inputmode="numeric" value="${c.odo||''}" placeholder="Текущий пробег, км" aria-label="Пробег"><button>Сохранить</button></form><p class="mute" style="margin:8px 0 0">Обновляйте пробег, чтобы напоминания по км были точными.</p></section>
- ${fuelCard()}<section class="card"><h2>Обслуживание</h2>${items.map(({it,s})=>`<div class="svc ${s.lv}"><div class="row"><b class="sp">${esc(it.name)}</b><button class="g" data-a="cdone" data-id="${esc(it.id)}">Сделано</button></div>
+ ${fuelCard()}<section class="card"><h2>Обслуживание</h2>${items.map(({it,s})=>`<div class="svc ${s.lv}"><div class="row"><b class="sp">${esc(it.name)}</b><button class="${svcOpen===it.id?'':'g'}" data-a="cdone" data-id="${esc(it.id)}">${svcOpen===it.id?'Закрыть':'Сделано'}</button></div>${svcOpen===it.id?svcForm(it,c):''}
   <div class="meter"><i style="width:${s.ratio*100}%"></i></div><div class="st mute">${esc(s.txt)}</div>
   <div class="mute" style="font-size:13px">Интервал: ${[+it.km?fmt(it.km)+' км':'',+it.mo?it.mo+' мес.':''].filter(Boolean).join(' или ')||'—'}${it.lastDate?' · последний раз '+esc(fD(new Date(it.lastDate+'T00:00')))+(it.lastKm?', '+fmt(it.lastKm)+' км':''):''}</div>
+  ${(it.hist||[]).length?`<details><summary>История (${it.hist.length})</summary>${it.hist.map(h=>`<div class="tx"><div class="t">${esc(fD(new Date(h.d+'T00:00')))} · ${h.odo?fmt(h.odo)+' км':'пробег не указан'}<small>${esc(h.note||'')}</small></div>${h.sum?`<b class="num out">${fmt(h.sum)}</b>`:''}</div>`).join('')}</details>`:''}
   <details><summary>Изменить</summary>${itemForm(it)}</details></div>`).join('')}
   <details><summary>+ Добавить пункт</summary>${itemForm({})}</details>
   <p class="mute" style="margin-bottom:0">Интервалы примерные — сверьте с сервисной книжкой своей машины и поправьте.</p></section>
  <section class="card"><h2>Расходы на машину · ${mLabel(month)}</h2><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b class="num out">${fmt(sum(lm,'out'))} сум</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>${catBars(lm)}<div class="mute" style="margin-top:8px">За всё время: <b class="num">${fmt(sum(l,'out'))}</b> сум</div></section>
  <section class="card"><h2>Добавить расход</h2>${txForm('car')}</section>
  <section class="card"><h2>Операции за месяц</h2>${txList(lm)}</section>`}
+let svcOpen='';
+function svcForm(it,c){return `<form class="post" data-f="svcdone" data-id="${esc(it.id)}" style="margin-top:8px">
+ <div class="grid2"><div><label>Дата</label><input type="date" name="d" value="${todayIso()}" required></div><div><label>Пробег (одометр), км</label><input name="odo" inputmode="numeric" value="${c.odo||''}" placeholder="Например 85400"></div>
+ <div><label>Стоимость, сум</label><input name="sum" inputmode="numeric" placeholder="Необязательно"></div><div><label>Оплата</label><select name="acc">${accOpts('cash')}</select></div>
+ <div class="w"><label>Комментарий</label><input name="note" placeholder="Например: масло 5W-30, сервис на Чиланзаре"></div></div>
+ <button>Записать</button></form>`}
 function itemForm(it){return `<form class="grid2" data-f="citem" data-id="${esc(it.id||'')}" style="margin-top:8px">
  <div class="w"><label>Название</label><input name="name" value="${esc(it.name)}" required></div>
  <div><label>Каждые, км</label><input name="km" inputmode="numeric" value="${+it.km||''}"></div>
@@ -686,7 +693,7 @@ document.addEventListener('click',e=>{
   else{const [t]=w.days[i].splice(k,1);if(i<6){w.days[i+1].push(t)}else{const nw=getWeek(addD(ws,7));nw.days[0].push(t);put(wid(addD(ws,7)),nw)}toast(i<6?'Перенесено на '+DAYS[i+1].toLowerCase():'Перенесено на следующий понедельник')}
   put(wid(ws),w);return}
  if(A==='txdel'){const m=b.dataset.m,d=clone(docs[m]);if(!d)return;d.tx=d.tx.filter(t=>t.id!==id);const pv={[m]:clone(docs[m])};put(m,d);showUndo('Запись удалена',pv);return}
- if(A==='cdone'){const c=getCar(),it=c.items.find(x=>x.id===id);if(!it)return;it.lastDate=todayIso();if(c.odo)it.lastKm=c.odo;put('car',c);toast('Отмечено: '+it.name);return}
+ if(A==='cdone'){svcOpen=svcOpen===id?'':id;render();return}
  if(A==='cdel'){const c=getCar();c.items=c.items.filter(x=>x.id!==id);put('car',c);return}
  if(A==='ptg'||A==='pdel'){const p=getProj(proj),k=p.tasks.findIndex(x=>x.id===id);if(k<0)return;if(A==='ptg')p.tasks[k].done=b.checked;else p.tasks.splice(k,1);const pv={['p-'+proj]:clone(docs['p-'+proj])};put('p-'+proj,p);if(A==='pdel')showUndo('Задача удалена',pv);return}
 });
@@ -713,6 +720,13 @@ document.addEventListener('submit',e=>{
   const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:'personal',type:'tr',acc:from,to,amt:a,cat:'Перевод',d,note:v('note')});put(m,doc);toast('Переведено: '+ACC[from]+' → '+ACC[to]);return}
  if(F==='accstart'){const A=clone(docs.accounts)||{};A.start={...(A.start||{}),cash:n(v('cash'))||0,card:n(v('card'))||0};if(f.elements.stash)A.start.stash=n(v('stash'))||0;put('accounts',A);toast('Остатки сохранены');return}
  if(F==='stashpin'){checkPin(v('p')).then(ok=>{if(ok){stashOpen=true;stashAsk=false;render()}else toast('Неверный PIN')});return}
+ if(F==='svcdone'){const c=getCar(),it=c.items.find(x=>x.id===f.dataset.id);if(!it)return;const d=v('d')||todayIso(),odo=n(v('odo'))||0,sm=n(v('sum'))||0,note=v('note');
+  if(odo&&c.odo&&odo<(+it.lastKm||0)&&d>=(it.lastDate||'')){toast('Пробег меньше прошлого — проверьте');return}
+  it.hist=it.hist||[];it.hist.unshift({d,odo,sum:sm,note});it.hist.sort((a,b)=>b.d.localeCompare(a.d));
+  if(!it.lastDate||d>=it.lastDate){it.lastDate=d;if(odo)it.lastKm=odo}
+  if(odo>(+c.odo||0))c.odo=odo;svcOpen='';put('car',c);
+  if(sm>0){const m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:'car',type:'out',amt:sm,cat:'ТО и сервис',acc:v('acc')||'cash',d,note:it.name+(note?' · '+note:'')});put(m,doc)}
+  toast('Записано: '+it.name+(odo?' на '+fmt(odo)+' км':''));return}
  if(F==='qtask'){const t=v('t');if(!t){toast('Напишите текст задачи');return}const i=+v('d')||0,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});f.elements.t.value='';put(wid(ws),w);toast('Задача добавлена: '+DAYS[i].toLowerCase());return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
@@ -748,7 +762,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='12 · 29.11';
+const APPV='13 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
