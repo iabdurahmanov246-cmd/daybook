@@ -121,6 +121,8 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .tmenu{display:flex;flex-wrap:wrap;gap:8px;background:var(--bg);border-radius:14px;padding:10px;margin:4px 0 8px}
 .tmenu .danger,.post .danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 .tmenu p{width:100%;margin:0 0 4px}
+.wrow{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line)}.wrow b{font-size:18px}.wic{color:var(--acc);display:flex}
+.wtot{font-weight:700;border-top:2px solid var(--line)}.wtot b{font-size:20px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
 </style>
@@ -187,7 +189,7 @@ function put(id,data){
 }
 function wid(d){return 'w'+iso(d)}
 function getWeek(d){const w=clone(docs[wid(d)])||{};w.days=w.days||[[],[],[],[],[],[],[]];w.refl=w.refl||[{},{},{},{},{},{},{}];return w}
-function allTx(){return Object.keys(docs).filter(k=>k[0]==='m').flatMap(k=>(docs[k].tx||[]).map(t=>({...t,m:k})))}
+function allTx(){return rawTx().filter(t=>stashOpen||(t.acc!=='stash'&&t.to!=='stash'))}
 function sum(l,type){return l.filter(t=>t.type===type).reduce((a,t)=>a+(+t.amt||0),0)}
 function getCar(){const c=clone(docs.car)||{};c.odo=c.odo||0;if(c.model!=='cobalt'){c.items=clone(CAR_DEF);c.model='cobalt'}return c}
 function getProj(p){const o=clone(docs['p-'+p])||{};o.tasks=o.tasks||[];o.note=o.note||'';return o}
@@ -207,6 +209,7 @@ function txForm(scope){return `<form class="txf" data-f="tx" data-s="${scope}">
  <div class="seg w"><label><input type="radio" name="type" value="out" checked><span>Расход</span></label><label><input type="radio" name="type" value="in"><span>Доход</span></label></div>
  <div class="add" style="margin:0"><input name="amt" inputmode="decimal" placeholder="Сумма" required aria-label="Сумма"><select name="cur" style="width:5em;flex:none" aria-label="Валюта"><option value="uzs">сум</option><option value="usd">$</option></select></div>
  <select name="cat" aria-label="Категория">${opts(scope,'out')}</select>
+ <select name="acc" aria-label="Счёт">${accOpts('cash')}</select>
  <input type="date" name="d" value="${todayIso()}" aria-label="Дата">
  <input name="note" placeholder="Комментарий" aria-label="Комментарий">
  <button class="w">Добавить</button></form>`}
@@ -214,7 +217,7 @@ function txList(list,showScope){
  if(!list.length)return '<p class="mute">Записей пока нет.</p>';
  list.sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));let last='',h='';
  for(const t of list){if(t.d!==last){last=t.d;h+=`<div class="dt">${esc(fD(new Date(t.d+'T00:00')))}</div>`}
-  h+=`<div class="tx"><div class="t">${esc(t.cat)}<small>${esc([showScope?SCOPE[t.s]:'',t.note].filter(Boolean).join(' · '))}</small></div><b class="num ${t.type}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ic" data-a="txdel" data-m="${esc(t.m)}" data-id="${esc(t.id)}" aria-label="Удалить">×</button></div>`}
+  h+=t.type==='tr'?`<div class="tx"><div class="t">Перевод<small>${esc([ACC[t.acc]+' → '+ACC[t.to],t.note].filter(Boolean).join(' · '))}</small></div><b class="num">${fmt(t.amt)}</b>`:`<div class="tx"><div class="t">${esc(t.cat)}<small>${esc([ACC[t.acc||'cash'],showScope?SCOPE[t.s]:'',t.note].filter(Boolean).join(' · '))}</small></div><b class="num ${t.type}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ic" data-a="txdel" data-m="${esc(t.m)}" data-id="${esc(t.id)}" aria-label="Удалить">×</button></div>`}
  return h}
 function catBars(list){
  const m={};list.filter(t=>t.type==='out').forEach(t=>m[t.cat]=(m[t.cat]||0)+(+t.amt||0));
@@ -312,15 +315,43 @@ function fuelCard(){
  return `<section class="card"><h2>Заправки</h2>${stats?`<div class="money3" style="margin:0 0 10px">${stats}</div>`:'<p class="mute" style="margin-top:0">Записывайте каждую заправку с пробегом — после второй приложение посчитает расход на 100 км и стоимость километра.</p>'}
  <form class="grid2" data-f="fuel"><div><label>Топливо</label><select name="fuel">${Object.keys(FUELS).map(f=>`<option>${f}</option>`).join('')}</select></div>
  <div><label>Количество (л / м³)</label><input name="qty" inputmode="decimal" required></div>
- <div><label>Сумма, сум</label><input name="sum" inputmode="numeric" required></div>
+ <div><label>Оплата</label><select name="acc">${accOpts('card')}</select></div><div><label>Сумма, сум</label><input name="sum" inputmode="numeric" required></div>
  <div><label>Пробег, км</label><input name="odo" inputmode="numeric" value="${c.odo||''}" required></div>
  <div class="w"><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
  <button class="w">Записать заправку</button></form>
  ${last.map(x=>`<div class="tx"><div class="t">${esc(x.fuel)} · ${esc(String(x.qty))} ${FUELS[x.fuel]||''}<small>${esc(fD(new Date(x.d+'T00:00')))} · ${fmt(x.odo)} км${x._c?` · ${x._c.toFixed(1)} ${FUELS[x.fuel]}/100 км`:''}</small></div><b class="num out">${fmt(x.sum)}</b><button class="ic" data-a="fueldel" data-id="${esc(x.id)}" aria-label="Удалить">×</button></div>`).join('')}</section>`}
+const ACC={cash:'Наличные',card:'Карта',stash:'Заначка'};
+let stashOpen=false,stashAsk=false;
+function rawTx(){return Object.keys(docs).filter(k=>k[0]==='m').flatMap(k=>(docs[k].tx||[]).map(t=>({...t,m:k})))}
+function accOpts(sel){return Object.entries(ACC).filter(([k])=>k!=='stash'||stashOpen).map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${v}</option>`).join('')}
+function balances(){
+ const st=(docs.accounts&&docs.accounts.start)||{},b={cash:+st.cash||0,card:+st.card||0,stash:+st.stash||0};
+ for(const t of rawTx()){const a=t.acc||'cash',v=+t.amt||0;if(!(a in b))continue;
+  if(t.type==='in')b[a]+=v;else if(t.type==='out')b[a]-=v;else if(t.type==='tr'&&t.to in b){b[a]-=v;b[t.to]+=v}}
+ return b}
+function walletCard(){
+ const b=balances(),st=(docs.accounts&&docs.accounts.start)||{},row=(k,ic)=>`<div class="wrow"><span class="wic">${ic}</span><span class="sp">${ACC[k]}</span><b class="num${b[k]<0?' out':''}">${b[k]<0?'−':''}${fmt(Math.abs(b[k]))}</b></div>`;
+ const IC_CASH='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  IC_CARD='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
+  IC_LOCK='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>';
+ let stash;
+ if(stashOpen)stash=`${row('stash',IC_LOCK)}<button class="ic" style="width:100%;font-size:14px;color:var(--mute)" data-a="stashhide">Скрыть заначку</button>`;
+ else if(stashAsk)stash=`<form class="add" data-f="stashpin" style="margin:6px 0"><input id="stashpin" name="p" type="password" inputmode="numeric" placeholder="PIN-код" autocomplete="off" aria-label="PIN-код"><button>Открыть</button></form>`;
+ else stash=`<div class="wrow"><span class="wic">${IC_LOCK}</span><span class="sp">Заначка</span><button class="g" data-a="stashshow" style="min-height:36px;font-size:14px">Показать</button></div>`;
+ const total=b.cash+b.card+(stashOpen?b.stash:0);
+ return `<section class="card"><h2>Кошелёк</h2>${row('cash',IC_CASH)}${row('card',IC_CARD)}${stash}
+ <div class="wrow wtot"><span class="sp">Всего${stashOpen?'':' (без заначки)'}</span><b class="num">${total<0?'−':''}${fmt(Math.abs(total))}</b></div>${usd(total)}
+ <details><summary>Перевод между счетами</summary><form class="grid2" data-f="transfer" style="margin-top:8px">
+ <div><label>Откуда</label><select name="from">${accOpts('card')}</select></div><div><label>Куда</label><select name="to">${accOpts('cash')}</select></div>
+ <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" required></div><div><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
+ <div class="w"><label>Комментарий</label><input name="note" placeholder="Например: снял в банкомате"></div><button class="w">Перевести</button></form></details>
+ <details><summary>Начальные остатки</summary><p class="mute" style="font-size:14px;margin:6px 0">Сколько было на каждом счёте до начала учёта. Дальше остаток считается сам по доходам и расходам.</p>
+ <form class="grid2" data-f="accstart"><div><label>Наличные</label><input name="cash" inputmode="numeric" value="${+st.cash||''}"></div><div><label>Карта</label><input name="card" inputmode="numeric" value="${+st.card||''}"></div>
+ ${stashOpen?`<div class="w"><label>Заначка</label><input name="stash" inputmode="numeric" value="${+st.stash||''}"></div>`:''}<button class="w">Сохранить остатки</button></form></details></section>`}
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
  return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
- ${inboxCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
+ ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
  <section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
  ${limitsCard(l)}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
  <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
@@ -504,7 +535,7 @@ async function pinKey(v){
  if(pinBuf.length===(docs.sec.len||4)){
   if(await checkPin(pinBuf)){unlocked=true;fails=0;pinBuf='';lastAct=Date.now();render()}
   else{fails++;pinBuf='';lockMsg='Неверный PIN';if(fails>=5){waitUntil=Date.now()+30000;fails=0;const t=setInterval(()=>{render();if(Date.now()>=waitUntil)clearInterval(t)},1000)}render()}}}
-function relock(){if(docs.sec&&docs.sec.hash&&unlocked){unlocked=false;pinBuf='';lockMsg='';forgot=false;secOpen=false;render()}}
+function relock(){stashOpen=false;stashAsk=false;if(docs.sec&&docs.sec.hash&&unlocked){unlocked=false;pinBuf='';lockMsg='';forgot=false;secOpen=false;render()}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(awayAt&&Date.now()-awayAt>60000)relock()});
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
 setInterval(()=>{if(Date.now()-lastAct>60000)relock()},15000);
@@ -620,7 +651,7 @@ document.addEventListener('click',e=>{
  if(A==='copypush'){const t=(tgSt&&tgSt.push_url)||'';if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать'));return}
  if(A==='tgreset'){fn('reset').then(r=>toast(r.ok?'Код отправлен в Telegram':({not_linked:'Telegram не подключён — используйте код восстановления',no_token:'Бот не настроен',wait:'Код уже отправлен — подождите минуту'})[r.error]||'Ошибка — попробуйте ещё раз'));return}
  if(A==='inrec'){const w=b.closest('[data-in]'),x=INBOX.find(i=>i.id===id);if(!w||!x)return;const amt=+String(w.querySelector('[name=amt]').value).replace(/\s/g,'').replace(',','.');if(!(amt>0)){toast('Введите сумму');return}
-  const d=iso(new Date(x.created_at)),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:w.querySelector('[name=scope]').value,type:w.querySelector('[name=type]').value,amt,cat:w.querySelector('[name=cat]').value,d,note:String(x.text||'').slice(0,80)});
+  const d=iso(new Date(x.created_at)),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:w.querySelector('[name=scope]').value,type:w.querySelector('[name=type]').value,amt,cat:w.querySelector('[name=cat]').value,acc:w.querySelector('[name=acc]').value,d,note:String(x.text||'').slice(0,80)});
   INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});put(m,doc);toast('Записано');return}
  if(A==='indel'){INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});render();return}
  if(A==='limdel'){const L=clone(docs.limits)||{items:{}};delete (L.items||{})[b.dataset.v];put('limits',L);return}
@@ -628,6 +659,8 @@ document.addEventListener('click',e=>{
  if(A==='fueldel'){const fd=clone(docs.fuel)||{items:[]};const x=(fd.items||[]).find(i=>i.id===id);if(!x)return;const pv={fuel:clone(docs.fuel),['m'+x.d.slice(0,7)]:clone(docs['m'+x.d.slice(0,7)])};fd.items=fd.items.filter(i=>i.id!==id);put('fuel',fd);const m='m'+x.d.slice(0,7),doc=clone(docs[m]);if(doc&&x.tx){doc.tx=doc.tx.filter(t=>t.id!==x.tx);put(m,doc)}showUndo('Заправка удалена',pv);return}
  if(A==='sendrep'){fn('report').then(r=>toast(r.ok?'Итоги отправлены в Telegram':r.error==='not_linked'?'Сначала подключите Telegram':'Ошибка — попробуйте ещё раз'));return}
  if(A==='undo'){return}
+ if(A==='stashshow'){if(docs.sec&&docs.sec.hash){stashAsk=true;render();const p=document.getElementById('stashpin');if(p)p.focus()}else{stashOpen=true;render()}return}
+ if(A==='stashhide'){stashOpen=false;stashAsk=false;render();return}
  if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
  if(A==='tmode'){actMode=b.dataset.v;render();return}
  if(A==='tclose'){actKey='';render();return}
@@ -676,16 +709,20 @@ document.addEventListener('submit',e=>{
   const tw=monday(new Date(to+'T00:00')),tdi=(new Date(to+'T00:00').getDay()+6)%7;actKey='';pv[wid(tw)]=clone(docs[wid(tw)]);
   if(wid(tw)===wid(ws)){src.days[tdi].push(t);put(wid(ws),src)}else{put(wid(ws),src);const dst=getWeek(tw);dst.days[tdi].push(t);put(wid(tw),dst)}
   showUndo('Отложено на '+fD(new Date(to+'T00:00')),pv);return}
+ if(F==='transfer'){const from=v('from'),to=v('to'),a=n(v('amt'));if(from===to){toast('Выберите разные счета');return}if(!(a>0)){toast('Введите сумму');return}
+  const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:'personal',type:'tr',acc:from,to,amt:a,cat:'Перевод',d,note:v('note')});put(m,doc);toast('Переведено: '+ACC[from]+' → '+ACC[to]);return}
+ if(F==='accstart'){const A=clone(docs.accounts)||{};A.start={...(A.start||{}),cash:n(v('cash'))||0,card:n(v('card'))||0};if(f.elements.stash)A.start.stash=n(v('stash'))||0;put('accounts',A);toast('Остатки сохранены');return}
+ if(F==='stashpin'){checkPin(v('p')).then(ok=>{if(ok){stashOpen=true;stashAsk=false;render()}else toast('Неверный PIN')});return}
  if(F==='qtask'){const t=v('t');if(!t){toast('Напишите текст задачи');return}const i=+v('d')||0,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});f.elements.t.value='';put(wid(ws),w);toast('Задача добавлена: '+DAYS[i].toLowerCase());return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
  if(F==='tx'){let amt=n(v('amt'));if(!(amt>0)){toast('Введите сумму');return}let note=v('note');if(v('cur')==='usd'){if(!RATE){toast('Курс $ ещё не загрузился');return}note=(note?note+' · ':'')+'$'+amt;amt=Math.round(amt*RATE)}const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};
-  doc.tx.push({id:uid(),ts:Date.now(),s:f.dataset.s,type:f.querySelector('[name=type]:checked').value,amt,cat:v('cat'),d,note});put(m,doc);toast('Добавлено: '+fmt(amt)+' сум');return}
+  doc.tx.push({id:uid(),ts:Date.now(),s:f.dataset.s,type:f.querySelector('[name=type]:checked').value,amt,cat:v('cat'),acc:v('acc')||'cash',d,note});put(m,doc);toast('Добавлено: '+fmt(amt)+' сум');return}
  if(F==='limit'){const c=v('cat'),a=n(v('amt')),L=clone(docs.limits)||{items:{}};L.items=L.items||{};if(a>0)L.items[c]=a;else delete L.items[c];put('limits',L);toast(a>0?'Лимит установлен':'Лимит убран');return}
  if(F==='debt'){const a=n(v('amt')),who=v('who');if(!who||!(a>0)){toast('Укажите кто и сумму');return}const D=clone(docs.debts)||{items:[]};D.items=D.items||[];D.items.push({id:uid(),dir:f.querySelector('[name=dir]:checked').value,who,amt:a,due:v('due'),note:v('note'),d:todayIso(),done:false});put('debts',D);toast('Долг записан');return}
  if(F==='fuel'){const qty=n(v('qty')),sm=n(v('sum')),odo=n(v('odo'));if(!(qty>0&&sm>0&&odo>0)){toast('Заполните количество, сумму и пробег');return}
   const d=v('d')||todayIso(),fuel=v('fuel'),txid=uid(),fd=clone(docs.fuel)||{items:[]};fd.items=fd.items||[];fd.items.push({id:uid(),d,fuel,qty,sum:sm,odo,tx:txid});put('fuel',fd);
-  const m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:txid,ts:Date.now(),s:'car',type:'out',amt:sm,cat:fuel==='Бензин'?'Бензин':'Газ (метан / пропан)',d,note:qty+' '+FUELS[fuel]});put(m,doc);
+  const m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:txid,ts:Date.now(),s:'car',type:'out',amt:sm,cat:fuel==='Бензин'?'Бензин':'Газ (метан / пропан)',acc:v('acc')||'card',d,note:qty+' '+FUELS[fuel]});put(m,doc);
   const c=getCar();if(odo>(+c.odo||0)){c.odo=odo;put('car',c)}toast('Заправка записана');return}
  if(F==='odo'){const o=n(v('odo'));if(!(o>=0)){toast('Введите пробег');return}const c=getCar();c.odo=o;put('car',c);toast('Пробег сохранён');return}
  if(F==='citem'){const c=getCar(),id=f.dataset.id,lk=v('lastKm');const o={id:id||uid(),name:v('name'),km:n(v('km'))||0,mo:n(v('mo'))||0,lastKm:lk===''?'':n(lk),lastDate:v('lastDate')};
@@ -711,7 +748,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='11 · 29.11';
+const APPV='12 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -767,7 +804,7 @@ function inboxCard(){
  <div class="mute" style="font-size:13px">${esc(new Date(x.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${x.source==='sqb'?'SQB':'Telegram'}</div>
  <div style="margin:4px 0 8px;overflow-wrap:anywhere">${esc(x.text)}</div>
  <div class="grid2"><input name="amt" inputmode="decimal" value="${esc(x.amount??'')}" aria-label="Сумма"><select name="type" aria-label="Тип"><option value="out"${x.type!=='in'?' selected':''}>Расход</option><option value="in"${x.type==='in'?' selected':''}>Доход</option></select>
- <select name="scope" aria-label="Раздел">${Object.entries(SCOPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select name="cat" aria-label="Категория">${opts('personal',x.type==='in'?'in':'out')}</select>
+ <select name="scope" aria-label="Раздел">${Object.entries(SCOPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select name="cat" aria-label="Категория">${opts('personal',x.type==='in'?'in':'out')}</select><select name="acc" aria-label="Счёт" class="w">${accOpts(x.source==='sqb'?'card':'cash')}</select>
  <button data-a="inrec" data-id="${esc(x.id)}">Записать</button><button class="g" data-a="indel" data-id="${esc(x.id)}">Удалить</button></div></div>`).join('')}</section>`}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 dailyRule();
