@@ -95,6 +95,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .lim{padding:6px 0;border-top:1px solid var(--line)}.lim .meter i{background:var(--in)}.lim.soon .meter i{background:var(--warn)}.lim.over .meter i{background:var(--out)}.lim.over .num{color:var(--out)}
 .cmp{display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:7px 0}.cmp>div{display:grid;gap:3px}.cmp i{display:block;height:8px;border-radius:4px;min-width:2px}.cmp.cur span{font-weight:800}
 .bi{background:var(--in)}.bo{background:var(--out)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
+.rule{position:fixed;inset:0;z-index:20;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;padding:32px max(24px,6vw);transition:opacity .25s}.rule.out{opacity:0}
+.rule-in{max-width:560px;width:100%}.rule-k{font-size:15px;font-weight:700;opacity:.85;margin-bottom:14px}.rule-t{font-size:clamp(26px,7vw,42px);line-height:1.15;font-weight:800;margin:0 0 16px;text-wrap:balance}
+.rule-d{opacity:.85;margin-bottom:28px}.rule-bar{height:4px;background:#ffffff40;border-radius:3px;overflow:hidden;margin-bottom:22px}.rule-bar i{display:block;height:100%;width:0;background:#fff;animation:rb 5s linear forwards}
+@keyframes rb{to{width:100%}}.rule button{background:#fff;color:#2f5bea}
+@media(prefers-reduced-motion:reduce){.rule-bar i{animation:none;width:100%}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
 </style>
@@ -136,6 +141,7 @@ const CAR_DEF=[
 const LS='my-planner-v1';
 let C=null,docs={},tab='week',ws=monday(new Date()),month=iso(new Date()).slice(0,7),proj='mebelai',pending=false;
 const queues={};
+let lastForm=null;
 let SAMPLE=null,DL=null,ctl=null;
 const LANGS=['Узбекский (латиница)','Узбекский (кириллица)','Русский','Определить автоматически'];
 const DTYPES=['Письмо (xat)','Акт (dalolatnoma)','Протокол (bayonnoma)','Служебная записка (xizmat xati)','Докладная записка (bildirishnoma)','Заявление (ariza)','Приказ (buyruq)','Объяснительная (tushuntirish xati)','Справка (maʼlumotnoma)'];
@@ -460,6 +466,80 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
 setInterval(()=>{if(Date.now()-lastAct>60000)relock()},15000);
 document.addEventListener('keydown',e=>{if(!locked()||forgot)return;if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('⌫')});
+const RULES=[
+'Начни день с самого трудного дела — остальное пойдёт легче.',
+'Не откладывай на завтра то, что займёт пять минут сегодня.',
+'Сначала заплати себе: откладывай часть каждого дохода.',
+'Обещай меньше — делай больше.',
+'Спи достаточно. Уставший человек принимает плохие решения.',
+'Записывай идеи сразу — память ненадёжна.',
+'Делай одно дело за раз и доводи его до конца.',
+'Сомневаешься — посчитай. Цифры честнее эмоций.',
+'Слушай больше, чем говоришь.',
+'Каждая покупка — это часы твоей работы. Стоит ли она их?',
+'Маленький шаг каждый день сильнее большого рывка раз в месяц.',
+'Отвечай за результат, а не за усилия.',
+'Береги здоровье: без него всё остальное не нужно.',
+'Звони родителям чаще, чем кажется нужным.',
+'Не спорь с тем, кто не хочет слышать. Сохрани силы для дела.',
+'Хорошая привычка — лучшая инвестиция.',
+'Ошибка — это урок, если ты сделал вывод.',
+'Не сравнивай себя с другими. Сравнивай с собой вчерашним.',
+'Если дело можно поручить — поручи и проверь.',
+'Деньги любят учёт.',
+'Благодари людей вслух.',
+'Решение, принятое сейчас, лучше идеального решения через месяц.',
+'Отдых — часть работы, а не награда за неё.',
+'Держи слово, даже в мелочах.',
+'Не трать время на то, что не приближает к цели.',
+'Учись чему-то новому каждую неделю.',
+'Сначала план на день — потом телефон.',
+'Порядок на столе — порядок в голове.',
+'Говори «нет» тому, что мешает главному.',
+'Каждый вечер отмечай, что получилось. Это даёт силы на завтра.',
+'Долг — это чужие деньги. Возвращай вовремя.',
+'Проверяй машину до того, как она подведёт.',
+'Окружай себя людьми, которые растут.',
+'Не принимай важных решений в гневе.',
+'Двигайся каждый день — хотя бы прогулка.',
+'Лучшее время начать было вчера. Следующее лучшее — сейчас.',
+'Простота побеждает сложность.',
+'Делай работу так, чтобы не было стыдно поставить подпись.',
+'Не ищи виноватых — ищи решение.',
+'Экономь на привычках, а не на здоровье и знаниях.',
+'Хвали публично, критикуй наедине.',
+'Время с семьёй не возвращается — не откладывай его.',
+'Пиши цели на бумаге — так они становятся планом.',
+'Каждая проблема меньше, если разбить её на шаги.',
+'Будь вежлив со всеми — мир тесен.',
+'Сначала пойми клиента, потом продавай.',
+'Не бойся спросить — бойся остаться в неведении.',
+'Терпение и регулярность делают невозможное возможным.',
+'Утро задаёт тон всему дню.',
+'Не трать больше, чем зарабатываешь. Это правило без исключений.',
+'Успех любит подготовку.',
+'Помогай, когда можешь, — это возвращается.',
+'Улыбка ничего не стоит, но многое меняет.',
+'Доверяй, но проверяй цифры.',
+'Каждый месяц подводи итоги — так видно, куда идёшь.',
+'Не жди мотивации — начни, и она придёт.',
+'Меньше жалоб — больше действий.',
+'Цени то, что уже есть.',
+'Будь тем человеком, на которого можно положиться.',
+'Сегодня — лучший день, чтобы стать немного лучше.'
+];
+function dailyRule(){
+ const t=todayIso();let seen='';try{seen=localStorage.getItem('db-rule')||''}catch(e){}
+ if(seen===t)return;
+ const day=Math.floor((new Date(t+'T00:00')-new Date(t.slice(0,4)+'-01-01T00:00'))/864e5);
+ const rule=RULES[day%RULES.length];
+ const o=document.createElement('div');o.className='rule';o.setAttribute('role','dialog');o.setAttribute('aria-label','Правило дня');
+ o.innerHTML=`<div class="rule-in"><div class="rule-k">Правило дня</div><p class="rule-t"></p><div class="rule-d"></div><div class="rule-bar"><i></i></div><button class="g" type="button">Начать день</button></div>`;
+ o.querySelector('.rule-t').textContent=rule;
+ o.querySelector('.rule-d').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+ document.body.appendChild(o);
+ const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),250);try{localStorage.setItem('db-rule',t)}catch(e){}};
+ o.querySelector('button').onclick=close;setTimeout(close,5000)}
 function render(){
  const tb=document.querySelector('.tabs'),lb=document.getElementById('lockbtn'),ap=document.getElementById('app');
  if(!UID||recovery){ap.innerHTML=authView();tb.hidden=true;lb.hidden=true;return}
@@ -468,10 +548,12 @@ function render(){
  tb.hidden=false;lb.hidden=false;
  const a=document.activeElement,fid=a&&a.id;
  const app=document.getElementById('app');
+ const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
  const op=[...app.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):''));
  app.innerHTML=(secOpen?secCard():'')+(tab==='week'?vWeek:tab==='money'?vMoney:tab==='car'?vCar:tab==='docs'?vDocs:vProj)();
  app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
+ for(const k in keep){const x=document.getElementById(k);if(x&&!x.value)x.value=keep[k]}lastForm=null;
  if(fid){const e=document.getElementById(fid);if(e)e.focus()}
  pending=false}
 
@@ -528,7 +610,7 @@ document.addEventListener('click',e=>{
  if(A==='ptg'||A==='pdel'){const p=getProj(proj),k=p.tasks.findIndex(x=>x.id===id);if(k<0)return;if(A==='ptg')p.tasks[k].done=b.checked;else p.tasks.splice(k,1);put('p-'+proj,p);return}
 });
 document.addEventListener('submit',e=>{
- const f=e.target;e.preventDefault();const F=f.dataset.f,v=n=>(f.elements[n]?f.elements[n].value:'').trim(),n=s=>+String(s).replace(/\s/g,'').replace(',','.');
+ const f=e.target;e.preventDefault();lastForm=f;const F=f.dataset.f,v=n=>(f.elements[n]?f.elements[n].value:'').trim(),n=s=>+String(s).replace(/\s/g,'').replace(',','.');
  if(F==='pinset'){setPin(v('p1'),v('p2')).then(ok=>ok&&toast('Блокировка включена'));return}
  if(F==='pinchg'){checkPin(v('old')).then(async ok=>{if(!ok){toast('Неверный текущий PIN');return}if(await setPin(v('p1'),v('p2')))toast('PIN изменён')});return}
  if(F==='pinoff'){checkPin(v('old')).then(ok=>{if(!ok){toast('Неверный PIN');return}recCode='';delDoc('sec');toast('Блокировка отключена')});return}
@@ -570,7 +652,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   else{toast('Поддерживаются PDF, .docx и .txt');docS.fileName=''}
  }catch(er){toast('Не удалось прочитать файл — вставьте текст вручную');docS.fileName=''}
  render()});
-document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!editing())render()},0));
+document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
@@ -630,6 +712,7 @@ function inboxCard(){
  <select name="scope" aria-label="Раздел">${Object.entries(SCOPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select name="cat" aria-label="Категория">${opts('personal',x.type==='in'?'in':'out')}</select>
  <button data-a="inrec" data-id="${esc(x.id)}">Записать</button><button class="g" data-a="indel" data-id="${esc(x.id)}">Удалить</button></div></div>`).join('')}</section>`}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+dailyRule();
 if(!SB){document.getElementById('app').innerHTML='<h1>Daybook</h1><p class="mute">Не удалось загрузить приложение — проверьте интернет и обновите страницу.</p>'}
 else{
  SB.auth.onAuthStateChange((ev,session)=>{
