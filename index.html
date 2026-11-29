@@ -132,6 +132,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .paid{color:var(--in);font-weight:800;width:44px;text-align:center}.meter.goal i{background:var(--acc)}
 .free{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.free div{background:var(--accs);border-radius:12px;padding:10px}.free small{display:block;color:var(--mute);font-size:13px}.free b{font-size:clamp(16px,4.6vw,20px);color:var(--acc)}.free.neg b{color:var(--out)}
 .grid2 .chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink)}.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.ubars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;height:190px;margin:6px 0 10px}
+.ub{display:flex;flex-direction:column;align-items:stretch;background:transparent;padding:0;min-height:0;height:100%;color:var(--mute);font-weight:500}
+.ub .uv{font-size:12px;height:18px;text-align:center}.ub .um{font-size:13px;height:20px;text-align:center;margin-top:4px}
+.ucol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:var(--bg);border-radius:10px;overflow:hidden;opacity:.45}
+.ucol i{display:block;width:100%}.ub.on .ucol{opacity:1}.ub.on .um,.ub.on .uv{color:var(--ink);font-weight:700}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
 </style>
@@ -155,7 +160,7 @@ const DS=['пн','вт','ср','чт','пт','сб','вс'];
 const PROJ={mebelai:'Мебель.AI',serviceup:'ServiceUp'};
 const SCOPE={personal:'Личное',car:'Машина',mebelai:'Мебель.AI',serviceup:'ServiceUp'};
 const CATS={
- personal:{out:['Еда и продукты','Кафе','Дом','Связь и интернет','Семья','Одежда','Здоровье','Транспорт','Развлечения','Подарки','Прочее'],in:['Зарплата','Подработка','Подарок','Прочее']},
+ personal:{out:['Еда и продукты','Кафе','Дом','Коммунальные услуги','Связь и интернет','Семья','Одежда','Здоровье','Транспорт','Развлечения','Подарки','Прочее'],in:['Зарплата','Подработка','Подарок','Прочее']},
  car:{out:['Бензин','Газ (метан / пропан)','ТО и сервис','Запчасти','Шины','Мойка','Страховка','Штрафы','Парковка','Прочее'],in:['Возврат','Прочее']},
  mebelai:{out:['Хостинг и домен','AI / API','Реклама','Дизайн','Подрядчики','Прочее'],in:['Оплата клиента','Подписка','Пилот','Прочее']},
  serviceup:{out:['Хостинг и домен','AI / API','Реклама','Дизайн','Подрядчики','Прочее'],in:['Оплата клиента','Подписка','Пилот','Прочее']}};
@@ -445,11 +450,27 @@ function walletCard(){
  <details><summary>Начальные остатки</summary><p class="mute" style="font-size:14px;margin:6px 0">Сколько было на каждом счёте до начала учёта. Дальше остаток считается сам по доходам и расходам.</p>
  <form class="grid2" data-f="accstart"><div><label>Наличные</label><input name="cash" inputmode="numeric" value="${+st.cash||''}"></div><div><label>Карта</label><input name="card" inputmode="numeric" value="${+st.card||''}"></div>
  ${stashOpen?`<div class="w"><label>Заначка</label><input name="stash" inputmode="numeric" value="${+st.stash||''}"></div>`:''}<button class="w">Сохранить остатки</button></form></details></section>`}
+const UTIL=['Электроэнергия','Газ','Холодная вода','Вывоз мусора'],UCOL=['#2f5bea','#5f8bff','#98b6ff','#c9d8ff','#9aa1ad'];
+let utilMonth='';
+function utilCard(){
+ const all=rawTx().filter(t=>t.cat==='Коммунальные услуги'&&t.type==='out'),ms=[];for(let i=4;i>=0;i--)ms.push(shiftM(month,-i));
+ const sub=t=>UTIL.includes(t.sub)?t.sub:'Другое',subs=[...UTIL,'Другое'];
+ const data=ms.map(m=>{const r={m,tot:0};subs.forEach(s=>r[s]=0);all.filter(t=>t.d.startsWith(m)).forEach(t=>{r[sub(t)]+=+t.amt||0;r.tot+=+t.amt||0});return r}),mx=Math.max(1,...data.map(x=>x.tot));
+ const sel=data.find(x=>x.m===(utilMonth||month))||data[data.length-1];
+ const bars=data.map(x=>`<button class="ub${x.m===sel.m?' on':''}" data-a="utilm" data-v="${x.m}" aria-label="${esc(mLabel(x.m))}: ${fmt(x.tot)} сум"><span class="uv num">${x.tot?fmt(x.tot/1000)+'к':''}</span><span class="ucol">${subs.map((s,i)=>x[s]?`<i style="height:${x[s]/mx*100}%;background:${UCOL[i]}"></i>`:'').reverse().join('')}</span><span class="um">${esc(mShort(x.m))}</span></button>`).join('');
+ const leg=subs.map((s,i)=>({s,i,v:sel[s]})).filter(x=>x.v).sort((a,b)=>b.v-a.v).map(x=>`<div class="row" style="min-height:40px;border-top:1px solid var(--line)"><i class="dot" style="background:${UCOL[x.i]};border-radius:50%"></i><span class="sp">${esc(x.s)}</span><b class="num">${fmt(x.v)}</b><span class="mute num" style="width:3em;text-align:right">${Math.round(x.v/sel.tot*100)}%</span></div>`).join('');
+ const avg=data.filter(x=>x.tot).reduce((a,x)=>a+x.tot,0)/Math.max(1,data.filter(x=>x.tot).length);
+ return `<section class="card"><h2>Коммунальные услуги</h2><p class="mute" style="margin-top:0">${esc(mLabel(sel.m))}: <b class="num" style="color:var(--ink)">${fmt(sel.tot)} сум</b>${avg?` · в среднем ${fmt(avg)}`:''}</p>
+ <div class="ubars">${bars}</div>${leg||'<p class="mute">За этот месяц записей нет.</p>'}
+ <details><summary>+ Записать за месяц</summary><form class="grid2" data-f="util" style="margin-top:8px">
+ <div class="w"><label>Месяц</label><input type="month" name="m" value="${todayIso().slice(0,7)}" required></div>
+ ${UTIL.map((u,i)=>`<div><label>${u}</label><input name="u${i}" inputmode="numeric" placeholder="0"></div>`).join('')}
+ <div class="w"><label>Оплата</label><select name="acc">${accOpts('card')}</select></div><button class="w">Записать</button></form></details></section>`}
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
  return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
  ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
- ${billsCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
+ ${billsCard()}${utilCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
  ${limitsCard(l)}${goalsCard()}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
  <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
 
@@ -773,6 +794,7 @@ document.addEventListener('click',e=>{
  if(A==='billdel'){const pv={bills:clone(docs.bills)},B=clone(docs.bills)||{items:[]};B.items=(B.items||[]).filter(x=>x.id!==id);put('bills',B);showUndo('Платёж удалён',pv);return}
  if(A==='goaldel'){const pv={goals:clone(docs.goals)},G=clone(docs.goals)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('goals',G);showUndo('Цель удалена',pv);return}
  if(A==='cdocdel'){const pv={cardocs:clone(docs.cardocs)},D=clone(docs.cardocs)||{items:[]};D.items=(D.items||[]).filter(x=>x.id!==id);put('cardocs',D);showUndo('Документ удалён',pv);return}
+ if(A==='utilm'){utilMonth=b.dataset.v;render();return}
  if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
  if(A==='tmode'){actMode=b.dataset.v;render();return}
  if(A==='tclose'){actKey='';render();return}
@@ -838,6 +860,9 @@ document.addEventListener('submit',e=>{
  if(F==='goaladd'){const a=n(v('amt'));if(!a)return;const G=clone(docs.goals)||{items:[]},g=(G.items||[]).find(x=>x.id===f.dataset.id);if(!g)return;const pv={goals:clone(docs.goals)};g.saved=(+g.saved||0)+a;put('goals',G);showUndo('Цель пополнена на '+fmt(a),pv);return}
  if(F==='cdoc'){const nm=v('name'),ex=v('exp');if(!nm||!ex)return;const D=clone(docs.cardocs)||{items:[]};D.items=D.items||[];D.items.push({id:uid(),name:nm,exp:ex});put('cardocs',D);toast('Документ добавлен');return}
  if(F==='cdocexp'){const D=clone(docs.cardocs)||{items:[]},x=(D.items||[]).find(y=>y.id===f.dataset.id);if(!x||!v('exp'))return;x.exp=v('exp');put('cardocs',D);toast('Срок обновлён');return}
+ if(F==='util'){const m=v('m');if(!m){toast('Выберите месяц');return}const d=m===todayIso().slice(0,7)?todayIso():m+'-28',key='m'+m,doc=clone(docs[key])||{tx:[]};let tot=0;
+  UTIL.forEach((u,i)=>{const a=n(v('u'+i));if(a>0){tot+=a;doc.tx.push({id:uid(),ts:Date.now(),s:'personal',type:'out',amt:a,cat:'Коммунальные услуги',sub:u,acc:v('acc')||'card',d,note:u})}});
+  if(!tot){toast('Введите хотя бы одну сумму');return}put(key,doc);utilMonth=m;toast('Записано: '+fmt(tot)+' сум');return}
  if(F==='qtask'){const p=parseTask(v('t'));if(!p.t){toast('Напишите текст задачи');return}const task={id:uid(),t:p.t,done:false,pr:p.pr,rep:p.rep};f.elements.t.value='';const dt=p.date||addD(ws,+v('d')||0);addTaskAt(dt,task);toast('Задача добавлена: '+fD(dt)+(p.pr?' · '+PRN[p.pr].toLowerCase():'')+(p.rep?' · '+REPN[p.rep]:''));return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
@@ -873,7 +898,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='14 · 29.11';
+const APPV='15 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
