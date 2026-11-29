@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Daybook</title>
+<meta name="theme-color" content="#2f5bea">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: личный рабочий инструмент, спокойный и точный, как хороший ежедневник
+   IDEA: недельный разворот ежедневника + кошелёк + сервисная книжка машины
+   PICTURE: сама неделя: кольца прогресса и столбики по дням вверху
+   COLOUR and TYPE: светлый/тёмный фон, кобальтовый акцент, зелёный доход, красный расход; Manrope
+   LAYOUT: одна колонка до 760px, нижняя навигация на телефоне */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#0e1014);--card:light-dark(#fff,#171a20);--ink:light-dark(#14161b,#eceef2);--mute:light-dark(#687080,#9aa1ad);--line:light-dark(#e4e6eb,#2a2e37);--acc:light-dark(#2f5bea,#7391ff);--accs:light-dark(#e8eeff,#1d2540);--in:light-dark(#11815a,#41d192);--out:light-dark(#cf3b28,#ff7d69);--warn:light-dark(#b87300,#ffb84d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:16px 14px 24px}
+h1{font-size:28px;line-height:1.1;margin:4px 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 10px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sp{flex:1}
+.mute{color:var(--mute);font-size:14px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.nav b{flex:1;text-align:center;font-size:16px}
+button,.btn{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--acc);color:#fff;cursor:pointer}
+button.g{background:var(--accs);color:var(--acc)}button.ic{min-width:44px;padding:0;background:transparent;color:var(--mute);font-size:20px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
+textarea{min-height:64px;resize:vertical}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:96px}
+.bars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;color:var(--mute)}
+.bars i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:var(--acc);min-height:3px}
+.bars i.e{background:var(--line)}
+.money3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.money3 div{background:var(--bg);border-radius:12px;padding:10px}.money3 small{display:block;color:var(--mute);font-size:13px}.money3 b{font-size:clamp(15px,4vw,19px)}
+.in{color:var(--in)}.out{color:var(--out)}
+.day .hd{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.day.today{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.day .hd b{font-size:17px}.day .hd .mute{display:block}
+.task{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);min-height:46px}
+.task label{display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;padding:6px 0}
+.task input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
+.task.done span{text-decoration:line-through;color:var(--mute)}
+.add{display:flex;gap:8px;margin-top:8px}.add input{flex:1}
+details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:15px;padding:6px 0;list-style:none}summary::-webkit-details-marker{display:none}
+.refl label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+.alert{border-left:4px solid var(--warn)}
+.txf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.txf .w{grid-column:1/-1}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:3px}
+.seg label,.seg button{flex:1;text-align:center}.seg input{position:absolute;opacity:0;width:0;height:0;min-height:0}
+.seg span,.seg button{display:block;border-radius:10px;padding:10px 6px;font-weight:600;font-size:15px;cursor:pointer;color:var(--mute);background:transparent;min-height:0}
+.seg input:checked+span,.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.seg input:focus-visible+span{outline:2px solid var(--acc)}
+.cat{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.cat .tr{height:10px;background:var(--bg);border-radius:6px;overflow:hidden}.cat .tr i{display:block;height:100%;background:var(--out);border-radius:6px}
+.tx{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);min-height:50px;padding:4px 0}
+.tx .t{flex:1}.tx .t small{display:block;color:var(--mute);font-size:13px}
+.dt{font-size:13px;color:var(--mute);font-weight:700;margin:14px 0 2px}
+.svc{border-top:1px solid var(--line);padding:12px 0}
+.meter{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;margin:8px 0 4px}.meter i{display:block;height:100%;border-radius:6px;background:var(--in)}
+.svc.soon .meter i{background:var(--warn)}.svc.due .meter i{background:var(--out)}
+.svc.due .st{color:var(--out);font-weight:600}.svc.soon .st{color:var(--warn);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid2 .w{grid-column:1/-1}
+.grid2 label{font-size:13px;color:var(--mute)}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.tabs button{background:transparent;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;min-height:54px;padding:4px}
+.tabs button svg{width:24px;height:24px}.tabs button.on{color:var(--acc)}
+.ring text{font-family:Manrope,sans-serif}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.on{opacity:1}
+.file{position:relative;display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);border-radius:14px;min-height:64px;padding:12px;cursor:pointer;color:var(--acc);font-weight:600;text-align:center;margin-bottom:10px}
+.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.file:focus-within{outline:2px solid var(--acc)}
+.stack2{display:grid;gap:10px}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.iss{border-top:1px solid var(--line);padding:10px 0;font-size:15px}.iss .ty{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--accs);color:var(--acc);margin-bottom:4px}
+.iss .was{color:var(--out);text-decoration:line-through}.iss .now{color:var(--in);font-weight:600}
+.doctext{min-height:260px;font-size:15px;line-height:1.55}
+[hidden]{display:none!important}
+.lock{min-height:82vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.dots{display:flex;gap:14px;margin:22px 0 10px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--acc)}.dots i.f{background:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;margin-top:8px}
+.pad button{width:72px;height:72px;border-radius:50%;font-size:26px;font-weight:600;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:0}
+.pad button:active{background:var(--accs)}
+.lockbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:6;width:44px;padding:0;background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.usd{display:block;font-size:12px;color:var(--mute);font-weight:500;margin-top:2px}
+.lim{padding:6px 0;border-top:1px solid var(--line)}.lim .meter i{background:var(--in)}.lim.soon .meter i{background:var(--warn)}.lim.over .meter i{background:var(--out)}.lim.over .num{color:var(--out)}
+.cmp{display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:7px 0}.cmp>div{display:grid;gap:3px}.cmp i{display:block;height:8px;border-radius:4px;min-width:2px}.cmp.cur span{font-weight:800}
+.bi{background:var(--in)}.bo{background:var(--out)}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Daybook</h1><p class="mute" id="load">Загрузка…</p></main>
+<nav class="tabs" aria-label="Разделы">
+<button data-a="tab" data-v="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Неделя</button>
+<button data-a="tab" data-v="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.5"/></svg>Деньги</button>
+<button data-a="tab" data-v="car"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16V11l2-5h12l2 5v5H4z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>Машина</button>
+<button data-a="tab" data-v="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M14 3v5h5"/></svg>Документы</button>
+<button data-a="tab" data-v="proj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h7l2 2h9v10H3z"/></svg>Проекты</button>
+</nav>
+<button id="lockbtn" class="lockbtn" data-a="secopen" aria-label="Защита входа" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>
+<div id="toast" role="status"></div>
+<script>
+{
+const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const DS=['пн','вт','ср','чт','пт','сб','вс'];
+const PROJ={mebelai:'Мебель.AI',serviceup:'ServiceUp'};
+const SCOPE={personal:'Личное',car:'Машина',mebelai:'Мебель.AI',serviceup:'ServiceUp'};
+const CATS={
+ personal:{out:['Еда и продукты','Кафе','Дом','Связь и интернет','Семья','Одежда','Здоровье','Транспорт','Развлечения','Подарки','Прочее'],in:['Зарплата','Подработка','Подарок','Прочее']},
+ car:{out:['Бензин','Газ (метан / пропан)','ТО и сервис','Запчасти','Шины','Мойка','Страховка','Штрафы','Парковка','Прочее'],in:['Возврат','Прочее']},
+ mebelai:{out:['Хостинг и домен','AI / API','Реклама','Дизайн','Подрядчики','Прочее'],in:['Оплата клиента','Подписка','Пилот','Прочее']},
+ serviceup:{out:['Хостинг и домен','AI / API','Реклама','Дизайн','Подрядчики','Прочее'],in:['Оплата клиента','Подписка','Пилот','Прочее']}};
+const CAR_DEF=[
+ {id:'k1',name:'Моторное масло + масляный фильтр',km:8000,mo:12},
+ {id:'k2',name:'Воздушный фильтр',km:15000,mo:12},
+ {id:'k3',name:'Салонный фильтр',km:15000,mo:12},
+ {id:'k4',name:'Свечи зажигания',km:30000,mo:0},
+ {id:'k5',name:'Тормозные колодки (проверка)',km:15000,mo:0},
+ {id:'k6',name:'Тормозная жидкость',km:0,mo:24},
+ {id:'k7',name:'Антифриз',km:60000,mo:36},
+ {id:'k8',name:'Масло в коробке передач',km:60000,mo:0},
+ {id:'k9',name:'Ремень генератора (проверка)',km:30000,mo:0},
+ {id:'k10',name:'Ротация и проверка шин',km:10000,mo:0},
+ {id:'k11',name:'Страховка',km:0,mo:12}];
+const LS='my-planner-v1';
+let C=null,docs={},tab='week',ws=monday(new Date()),month=iso(new Date()).slice(0,7),proj='mebelai',pending=false;
+const queues={};
+let SAMPLE=null,DL=null,ctl=null;
+const LANGS=['Узбекский (латиница)','Узбекский (кириллица)','Русский','Определить автоматически'];
+const DTYPES=['Письмо (xat)','Акт (dalolatnoma)','Протокол (bayonnoma)','Служебная записка (xizmat xati)','Докладная записка (bildirishnoma)','Заявление (ariza)','Приказ (buyruq)','Объяснительная (tushuntirish xati)','Справка (maʼlumotnoma)'];
+const docS={mode:'check',text:'',img:null,fileName:'',lang:LANGS[0],result:null,cor:'',busy:false,wtype:DTYPES[0],wlang:LANGS[0],brief:'',out:'',curId:null};
+
+function pad(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
+function addD(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function fD(d){return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(n){return Math.round(+n||0).toLocaleString('ru-RU')}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function clone(o){return o?JSON.parse(JSON.stringify(o)):o}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function todayIso(){return iso(new Date())}
+
+function put(id,data){
+ docs[id]=data;render();
+ queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const {error}=await SB.from('daybook_docs').upsert({user_id:UID,id,data,updated_at:new Date().toISOString()});if(error)throw error}).catch(()=>toast('Не удалось сохранить — проверьте интернет'));
+}
+function wid(d){return 'w'+iso(d)}
+function getWeek(d){const w=clone(docs[wid(d)])||{};w.days=w.days||[[],[],[],[],[],[],[]];w.refl=w.refl||[{},{},{},{},{},{},{}];return w}
+function allTx(){return Object.keys(docs).filter(k=>k[0]==='m').flatMap(k=>(docs[k].tx||[]).map(t=>({...t,m:k})))}
+function sum(l,type){return l.filter(t=>t.type===type).reduce((a,t)=>a+(+t.amt||0),0)}
+function getCar(){const c=clone(docs.car)||{};c.odo=c.odo||0;if(c.model!=='cobalt'){c.items=clone(CAR_DEF);c.model='cobalt'}return c}
+function getProj(p){const o=clone(docs['p-'+p])||{};o.tasks=o.tasks||[];o.note=o.note||'';return o}
+
+function ring(p,s=60,w=7){const r=(s-w)/2,c=2*Math.PI*r,h=s/2;
+ return `<svg class="ring" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-label="${Math.round(p*100)}%"><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${w}"/>${p>0?`<circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="var(--acc)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 ${h} ${h})"/>`:''}<text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="${Math.round(s*.24)}" font-weight="800" fill="currentColor">${Math.round(p*100)}%</text></svg>`}
+
+function carStat(it,odo){
+ const parts=[];let ratio=0;const t0=new Date(todayIso());
+ if(+it.km&&it.lastKm!==undefined&&it.lastKm!==''&&it.lastKm!==null){const left=+it.lastKm+ +it.km-odo;ratio=Math.max(ratio,1-left/it.km);parts.push(left>=0?`через ${fmt(left)} км`:`просрочено на ${fmt(-left)} км`)}
+ if(+it.mo&&it.lastDate){const due=new Date(it.lastDate);due.setMonth(due.getMonth()+ +it.mo);const days=Math.round((due-t0)/864e5);ratio=Math.max(ratio,1-days/(it.mo*30.4));parts.push(days>=0?`через ${days} дн.`:`просрочено на ${-days} дн.`)}
+ if(!parts.length)return{lv:'',ratio:0,txt:'Укажите, когда делали в последний раз'};
+ return{lv:ratio>=1?'due':ratio>=.85?'soon':'',ratio:Math.min(Math.max(ratio,0),1),txt:parts.join(' · ')}}
+
+function opts(scope,type,sel){return CATS[scope][type].map(c=>`<option${c===sel?' selected':''}>${esc(c)}</option>`).join('')}
+function txForm(scope){return `<form class="txf" data-f="tx" data-s="${scope}">
+ <div class="seg w"><label><input type="radio" name="type" value="out" checked><span>Расход</span></label><label><input type="radio" name="type" value="in"><span>Доход</span></label></div>
+ <div class="add" style="margin:0"><input name="amt" inputmode="decimal" placeholder="Сумма" required aria-label="Сумма"><select name="cur" style="width:5em;flex:none" aria-label="Валюта"><option value="uzs">сум</option><option value="usd">$</option></select></div>
+ <select name="cat" aria-label="Категория">${opts(scope,'out')}</select>
+ <input type="date" name="d" value="${todayIso()}" aria-label="Дата">
+ <input name="note" placeholder="Комментарий" aria-label="Комментарий">
+ <button class="w">Добавить</button></form>`}
+function txList(list,showScope){
+ if(!list.length)return '<p class="mute">Записей пока нет.</p>';
+ list.sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));let last='',h='';
+ for(const t of list){if(t.d!==last){last=t.d;h+=`<div class="dt">${esc(fD(new Date(t.d+'T00:00')))}</div>`}
+  h+=`<div class="tx"><div class="t">${esc(t.cat)}<small>${esc([showScope?SCOPE[t.s]:'',t.note].filter(Boolean).join(' · '))}</small></div><b class="num ${t.type}">${t.type==='in'?'+':'−'}${fmt(t.amt)}</b><button class="ic" data-a="txdel" data-m="${esc(t.m)}" data-id="${esc(t.id)}" aria-label="Удалить">×</button></div>`}
+ return h}
+function catBars(list){
+ const m={};list.filter(t=>t.type==='out').forEach(t=>m[t.cat]=(m[t.cat]||0)+(+t.amt||0));
+ const a=Object.entries(m).sort((x,y)=>y[1]-x[1]);if(!a.length)return '<p class="mute">Расходов за этот период нет.</p>';const mx=a[0][1];
+ return a.map(([c,v])=>`<div class="cat"><span>${esc(c)}</span><div class="tr"><i style="width:${Math.max(3,v/mx*100)}%"></i></div><b class="num">${fmt(v)}</b></div>`).join('')}
+function sum3(l){const i=sum(l,'in'),o=sum(l,'out');return `<div class="money3"><div><small>Доход</small><b class="num in">${fmt(i)}</b>${usd(i)}</div><div><small>Расход</small><b class="num out">${fmt(o)}</b>${usd(o)}</div><div><small>Итог</small><b class="num">${i-o<0?'−':''}${fmt(Math.abs(i-o))}</b>${usd(Math.abs(i-o))}</div></div>`}
+function carAlerts(){const c=getCar();return c.items.map(it=>({it,s:carStat(it,c.odo)})).filter(x=>x.s.lv)}
+
+function vWeek(){
+ const w=getWeek(ws),we=addD(ws,6),t=todayIso();
+ const counts=w.days.map(d=>[d.filter(x=>x.done).length,d.length]);
+ const done=counts.reduce((a,c)=>a+c[0],0),all=counts.reduce((a,c)=>a+c[1],0),mx=Math.max(1,...counts.map(c=>c[0]));
+ const wtx=allTx().filter(x=>x.d>=iso(ws)&&x.d<=iso(we));
+ const al=carAlerts();
+ let h=`<h1>Неделя</h1><div class="nav"><button class="g" data-a="wk" data-v="-1" aria-label="Прошлая неделя">‹</button><b>${fD(ws)} – ${fD(we)}</b><button class="g" data-a="wk" data-v="1" aria-label="Следующая неделя">›</button></div>
+ <section class="card"><div class="hero">${ring(all?done/all:0,104,11)}<div><b style="font-size:20px">${done} из ${all}</b><div class="mute">задач выполнено</div>
+ <div class="bars" style="margin-top:10px">${counts.map((c,i)=>`<div><i class="${c[0]?'':'e'}" style="height:${c[0]/mx*70}%"></i>${DS[i]}</div>`).join('')}</div></div></div>${sum3(wtx)}</section>`;
+ if(INBOX.length)h+=`<section class="card alert"><div class="row"><span class="sp">Во «Входящих»: ${INBOX.length} — из банка или бота</span><button class="g" data-a="tab" data-v="money">Разобрать</button></div></section>`;
+ if(al.length)h+=`<section class="card alert"><h2>Машина: пора обслужить</h2>${al.map(x=>`<div class="row"><span class="sp">${esc(x.it.name)}</span><span class="mute">${esc(x.s.txt)}</span></div>`).join('')}<button class="g" data-a="tab" data-v="car" style="margin-top:10px">Открыть</button></section>`;
+ w.days.forEach((d,i)=>{const di=iso(addD(ws,i)),r=w.refl[i]||{},c=counts[i];
+  h+=`<section class="card day${di===t?' today':''}"><div class="hd">${ring(c[1]?c[0]/c[1]:0,52,6)}<div><b>${DAYS[i]}</b><span class="mute">${fD(addD(ws,i))} · ${c[0]}/${c[1]}</span></div></div>
+  ${d.map(x=>`<div class="task${x.done?' done':''}"><label><input type="checkbox" data-a="tg" data-d="${i}" data-id="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.t)}</span></label>${x.done?'':`<button class="ic" data-a="mv" data-d="${i}" data-id="${esc(x.id)}" aria-label="Перенести на завтра" title="На завтра">→</button>`}<button class="ic" data-a="del" data-d="${i}" data-id="${esc(x.id)}" aria-label="Удалить">×</button></div>`).join('')}
+  <form class="add" data-f="task" data-d="${i}"><input id="add-${i}" name="t" placeholder="Новая задача" aria-label="Новая задача на ${DAYS[i]}" autocomplete="off"><button aria-label="Добавить">+</button></form>
+  <details${r.n||r.b||r.g?'':''}><summary>Итог дня${r.n||r.b||r.g?' ✓':''}</summary><div class="refl">
+  <label for="r${i}n">Заметки</label><textarea id="r${i}n" data-r="${i}" data-k="n">${esc(r.n)}</textarea>
+  <label for="r${i}b">Что можно сделать лучше?</label><textarea id="r${i}b" data-r="${i}" data-k="b">${esc(r.b)}</textarea>
+  <label for="r${i}g">За что я благодарен?</label><textarea id="r${i}g" data-r="${i}" data-k="g">${esc(r.g)}</textarea></div></details></section>`});
+ return h}
+
+function mLabel(m){const d=new Date(m+'-01T00:00');const s=d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)}
+function shiftM(m,n){const d=new Date(m+'-01T00:00');d.setMonth(d.getMonth()+n);return iso(d).slice(0,7)}
+let RATE=null;
+function usd(n){return RATE?`<small class="usd">≈ $${fmt(n/RATE)}</small>`:''}
+function mShort(m){const d=new Date(m+'-01T00:00');return d.toLocaleDateString('ru-RU',{month:'short'}).replace('.','')}
+function limitsCard(l){
+ const L=(docs.limits&&docs.limits.items)||{},cats=Object.keys(L).filter(c=>+L[c]>0);
+ const spent=c=>l.filter(t=>t.s==='personal'&&t.type==='out'&&t.cat===c).reduce((a,t)=>a+(+t.amt||0),0);
+ const rows=cats.map(c=>{const s=spent(c),mx=+L[c],p=s/mx,cl=p>=1?'over':p>=.8?'soon':'';return `<div class="lim ${cl}"><div class="row"><span class="sp">${esc(c)}</span><span class="num">${fmt(s)} <span class="mute">из ${fmt(mx)}</span></span><button class="ic" data-a="limdel" data-v="${esc(c)}" aria-label="Убрать лимит">×</button></div><div class="meter"><i style="width:${Math.min(100,p*100)}%"></i></div></div>`}).join('');
+ return `<section class="card"><h2>Лимиты на месяц</h2>${rows||'<p class="mute" style="margin-top:0">Задайте сумму на категорию — приложение и бот предупредят при 80% и 100%.</p>'}
+ <form class="add" data-f="limit"><select name="cat" aria-label="Категория" style="flex:1.3">${CATS.personal.out.map(c=>`<option>${esc(c)}</option>`).join('')}</select><input name="amt" inputmode="numeric" placeholder="Сумма" aria-label="Лимит"><button>OK</button></form></section>`}
+function debtsCard(){
+ const D=((docs.debts&&docs.debts.items)||[]),act=D.filter(d=>!d.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),old=D.filter(d=>d.done),t0=todayIso();
+ const owe=act.filter(d=>d.dir==='gave').reduce((a,d)=>a+(+d.amt||0),0),iowe=act.filter(d=>d.dir==='took').reduce((a,d)=>a+(+d.amt||0),0);
+ const row=d=>`<div class="tx"><div class="t">${esc(d.who)} <span class="mute" style="font-size:13px">· ${d.dir==='gave'?'должен мне':'я должен'}</span><small>${d.due?`<span class="${!d.done&&d.due<t0?'out':''}">до ${esc(fD(new Date(d.due+'T00:00')))}</span>`:'без срока'}${d.note?' · '+esc(d.note):''}</small></div><b class="num ${d.dir==='gave'?'in':'out'}">${fmt(d.amt)}</b>${d.done?'':`<button class="g" data-a="debtdone" data-id="${esc(d.id)}">Вернули</button>`}<button class="ic" data-a="debtdel" data-id="${esc(d.id)}" aria-label="Удалить">×</button></div>`;
+ return `<section class="card"><h2>Долги</h2><div class="money3" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px"><div><small>Мне должны</small><b class="num in">${fmt(owe)}</b>${usd(owe)}</div><div><small>Я должен</small><b class="num out">${fmt(iowe)}</b>${usd(iowe)}</div></div>
+ ${act.map(row).join('')||'<p class="mute">Активных долгов нет.</p>'}
+ ${old.length?`<details><summary>Закрытые (${old.length})</summary>${old.map(row).join('')}</details>`:''}
+ <details><summary>+ Записать долг</summary><form class="grid2" data-f="debt" style="margin-top:8px">
+ <div class="seg w"><label><input type="radio" name="dir" value="gave" checked><span>Я дал в долг</span></label><label><input type="radio" name="dir" value="took"><span>Я взял в долг</span></label></div>
+ <div class="w"><label>Кто</label><input name="who" required placeholder="Имя"></div>
+ <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" required></div>
+ <div><label>Вернуть до</label><input type="date" name="due"></div>
+ <div class="w"><label>Комментарий</label><input name="note"></div>
+ <button class="w">Сохранить</button></form></details></section>`}
+function compareCard(){
+ const ms=[];for(let i=5;i>=0;i--)ms.push(shiftM(month,-i));
+ const all=allTx(),data=ms.map(m=>{const l=all.filter(t=>t.d.startsWith(m));return{m,i:sum(l,'in'),o:sum(l,'out')}}),mx=Math.max(1,...data.map(x=>Math.max(x.i,x.o)));
+ const bars=data.map(x=>`<div class="cmp${x.m===month?' cur':''}"><span>${esc(mShort(x.m))}</span><div><i class="bi" style="width:${x.i/mx*100}%"></i><i class="bo" style="width:${x.o/mx*100}%"></i></div><b class="num ${x.i-x.o<0?'out':'in'}">${x.i-x.o<0?'−':'+'}${fmt(Math.abs(x.i-x.o))}</b></div>`).join('');
+ const pm=shiftM(month,-1),agg=m=>{const r={};all.filter(t=>t.d.startsWith(m)&&t.type==='out'&&(t.s==='personal'||t.s==='car')).forEach(t=>r[t.cat]=(r[t.cat]||0)+(+t.amt||0));return r};
+ const cur=agg(month),prev=agg(pm),top=Object.entries(cur).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const ch=top.map(([c,v])=>{const p=prev[c];const d=p?Math.round((v/p-1)*100):null;return `<div class="row" style="min-height:34px"><span class="sp">${esc(c)}</span><span class="num">${fmt(v)}</span><span class="num ${d===null?'mute':d>0?'out':'in'}" style="width:4.5em;text-align:right">${d===null?'новое':(d>0?'+':'')+d+'%'}</span></div>`}).join('');
+ return `<section class="card"><h2>Последние 6 месяцев</h2><div class="mute" style="font-size:13px;margin-bottom:6px"><i class="dot bi"></i> доход &nbsp; <i class="dot bo"></i> расход &nbsp; справа — итог</div>${bars}
+ <h2 style="margin-top:18px">Расходы к прошлому месяцу</h2>${ch||'<p class="mute">Расходов в этом месяце пока нет.</p>'}</section>`}
+const FUELS={'Бензин':'л','Метан':'м³','Пропан':'л'};
+function fuelStats(){
+ const F=((docs.fuel&&docs.fuel.items)||[]).slice().sort((a,b)=>(+a.odo||0)-(+b.odo||0)||a.d.localeCompare(b.d));
+ const per={};F.forEach((x,i)=>{const prev=F.slice(0,i).reverse().find(y=>y.fuel===x.fuel);x._c=prev&&+x.odo>+prev.odo?(+x.qty)/(+x.odo-prev.odo)*100:null});
+ for(const f of Object.keys(FUELS)){const l=F.filter(x=>x.fuel===f);if(l.length<2)continue;const km=+l[l.length-1].odo-(+l[0].odo);const q=l.slice(1).reduce((a,x)=>a+(+x.qty||0),0);if(km>0)per[f]=q/km*100}
+ const km=F.length>1?+F[F.length-1].odo-(+F[0].odo):0,money=F.slice(1).reduce((a,x)=>a+(+x.sum||0),0);
+ return{F,per,perKm:km>0?money/km:null}}
+function fuelCard(){
+ const c=getCar(),{F,per,perKm}=fuelStats(),last=F.slice(-10).reverse();
+ const stats=Object.entries(per).map(([f,v])=>`<div><small>${esc(f)}, на 100 км</small><b class="num">${v.toFixed(1)} ${FUELS[f]}</b></div>`).join('')+(perKm?`<div><small>Топливо на 1 км</small><b class="num">${fmt(perKm)} сум</b></div>`:'');
+ return `<section class="card"><h2>Заправки</h2>${stats?`<div class="money3" style="margin:0 0 10px">${stats}</div>`:'<p class="mute" style="margin-top:0">Записывайте каждую заправку с пробегом — после второй приложение посчитает расход на 100 км и стоимость километра.</p>'}
+ <form class="grid2" data-f="fuel"><div><label>Топливо</label><select name="fuel">${Object.keys(FUELS).map(f=>`<option>${f}</option>`).join('')}</select></div>
+ <div><label>Количество (л / м³)</label><input name="qty" inputmode="decimal" required></div>
+ <div><label>Сумма, сум</label><input name="sum" inputmode="numeric" required></div>
+ <div><label>Пробег, км</label><input name="odo" inputmode="numeric" value="${c.odo||''}" required></div>
+ <div class="w"><label>Дата</label><input type="date" name="d" value="${todayIso()}"></div>
+ <button class="w">Записать заправку</button></form>
+ ${last.map(x=>`<div class="tx"><div class="t">${esc(x.fuel)} · ${esc(String(x.qty))} ${FUELS[x.fuel]||''}<small>${esc(fD(new Date(x.d+'T00:00')))} · ${fmt(x.odo)} км${x._c?` · ${x._c.toFixed(1)} ${FUELS[x.fuel]}/100 км`:''}</small></div><b class="num out">${fmt(x.sum)}</b><button class="ic" data-a="fueldel" data-id="${esc(x.id)}" aria-label="Удалить">×</button></div>`).join('')}</section>`}
+function vMoney(){
+ const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
+ return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
+ ${inboxCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
+ <section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
+ ${limitsCard(l)}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
+ <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
+
+function vCar(){
+ const c=getCar(),l=allTx().filter(t=>t.s==='car'),lm=l.filter(t=>t.d.startsWith(month));
+ const items=c.items.map(it=>({it,s:carStat(it,c.odo)})).sort((a,b)=>b.s.ratio-a.s.ratio);
+ return `<h1>Машина</h1><p class="mute" style="margin:-8px 0 12px">Chevrolet Cobalt</p><section class="card"><h2>Пробег</h2><form class="add" data-f="odo" style="margin:0"><input name="odo" inputmode="numeric" value="${c.odo||''}" placeholder="Текущий пробег, км" aria-label="Пробег"><button>Сохранить</button></form><p class="mute" style="margin:8px 0 0">Обновляйте пробег, чтобы напоминания по км были точными.</p></section>
+ ${fuelCard()}<section class="card"><h2>Обслуживание</h2>${items.map(({it,s})=>`<div class="svc ${s.lv}"><div class="row"><b class="sp">${esc(it.name)}</b><button class="g" data-a="cdone" data-id="${esc(it.id)}">Сделано</button></div>
+  <div class="meter"><i style="width:${s.ratio*100}%"></i></div><div class="st mute">${esc(s.txt)}</div>
+  <div class="mute" style="font-size:13px">Интервал: ${[+it.km?fmt(it.km)+' км':'',+it.mo?it.mo+' мес.':''].filter(Boolean).join(' или ')||'—'}${it.lastDate?' · последний раз '+esc(fD(new Date(it.lastDate+'T00:00')))+(it.lastKm?', '+fmt(it.lastKm)+' км':''):''}</div>
+  <details><summary>Изменить</summary>${itemForm(it)}</details></div>`).join('')}
+  <details><summary>+ Добавить пункт</summary>${itemForm({})}</details>
+  <p class="mute" style="margin-bottom:0">Интервалы примерные — сверьте с сервисной книжкой своей машины и поправьте.</p></section>
+ <section class="card"><h2>Расходы на машину · ${mLabel(month)}</h2><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b class="num out">${fmt(sum(lm,'out'))} сум</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>${catBars(lm)}<div class="mute" style="margin-top:8px">За всё время: <b class="num">${fmt(sum(l,'out'))}</b> сум</div></section>
+ <section class="card"><h2>Добавить расход</h2>${txForm('car')}</section>
+ <section class="card"><h2>Операции за месяц</h2>${txList(lm)}</section>`}
+function itemForm(it){return `<form class="grid2" data-f="citem" data-id="${esc(it.id||'')}" style="margin-top:8px">
+ <div class="w"><label>Название</label><input name="name" value="${esc(it.name)}" required></div>
+ <div><label>Каждые, км</label><input name="km" inputmode="numeric" value="${+it.km||''}"></div>
+ <div><label>Каждые, мес.</label><input name="mo" inputmode="numeric" value="${+it.mo||''}"></div>
+ <div><label>Последний раз, км</label><input name="lastKm" inputmode="numeric" value="${it.lastKm??''}"></div>
+ <div><label>Последний раз, дата</label><input type="date" name="lastDate" value="${esc(it.lastDate||'')}"></div>
+ <button>Сохранить</button>${it.id?`<button type="button" class="g" data-a="cdel" data-id="${esc(it.id)}">Удалить</button>`:''}</form>`}
+
+function vProj(){
+ const p=getProj(proj),l=allTx().filter(t=>t.s===proj),lm=l.filter(t=>t.d.startsWith(month));
+ const open=p.tasks.filter(t=>!t.done),done=p.tasks.filter(t=>t.done);
+ return `<h1>Проекты</h1><div class="seg" style="margin-bottom:12px">${Object.entries(PROJ).map(([k,v])=>`<button class="${k===proj?'on':''}" data-a="proj" data-v="${k}">${v}</button>`).join('')}</div>
+ <section class="card"><h2>${PROJ[proj]}: деньги за всё время</h2>${sum3(l)}<p class="mute" style="margin:10px 0 0">${mLabel(month)}: доход <b class="num in">${fmt(sum(lm,'in'))}</b>, расход <b class="num out">${fmt(sum(lm,'out'))}</b></p></section>
+ <section class="card"><h2>Задачи проекта</h2>${open.map(t=>pTask(t)).join('')||'<p class="mute">Открытых задач нет.</p>'}
+ <form class="add" data-f="ptask"><input id="add-p" name="t" placeholder="Новая задача" aria-label="Новая задача проекта" autocomplete="off"><button aria-label="Добавить">+</button></form>
+ ${done.length?`<details><summary>Выполнено (${done.length})</summary>${done.map(t=>pTask(t)).join('')}</details>`:''}</section>
+ <section class="card"><h2>Добавить доход или расход</h2>${txForm(proj)}</section>
+ <section class="card"><h2>Заметки и идеи</h2><textarea id="pnote" data-pn="1" style="min-height:110px" placeholder="Идеи, контакты, планы…">${esc(p.note)}</textarea></section>
+ <section class="card"><h2>Операции</h2>${txList(l)}</section>`}
+function pTask(t){return `<div class="task${t.done?' done':''}"><label><input type="checkbox" data-a="ptg" data-id="${esc(t.id)}"${t.done?' checked':''}><span>${esc(t.t)}</span></label><button class="ic" data-a="pdel" data-id="${esc(t.id)}" aria-label="Удалить">×</button></div>`}
+
+function sel(id,key,list){return `<select id="${id}" data-ds="${key}">${list.map(x=>`<option${x===docS[key]?' selected':''}>${esc(x)}</option>`).join('')}</select>`}
+function vDocs(){
+ const S=docS,saved=Object.keys(docs).filter(k=>k.startsWith('d-')).map(k=>({id:k,...docs[k]})).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ return `<h1>Документы</h1><section class="card"><label class="file"><input type="file" id="dfile" accept=".docx,.pdf,application/pdf,.txt">Загрузить файл: PDF, Word (.docx) или .txt</label>
+ ${S.fileName?`<p class="mute" style="margin:0 0 8px">Файл: ${esc(S.fileName)}</p>`:''}
+ <div class="stack2"><input id="dtitle" data-ds="title" placeholder="Название документа" value="${esc(S.title||'')}" aria-label="Название"><textarea id="dtext" class="doctext" data-ds="text" placeholder="Текст документа…" aria-label="Текст">${esc(S.text)}</textarea></div>
+ <div class="btns"><button data-a="dsave" data-k="text">Сохранить</button><button class="g" data-a="dcopy" data-k="text">Копировать</button><button class="g" data-a="ddl" data-k="text" data-f="pdf">Скачать PDF</button><button class="g" data-a="ddl" data-k="text">Скачать Word</button><button class="g" data-a="dnew">Новый</button></div>
+ <p class="mute" style="margin-bottom:0">Проверить ошибки или написать письмо, акт, протокол можно в Claude — потом вставьте текст сюда и сохраните.</p></section>
+ <section class="card"><h2>Мои документы</h2>${saved.length?saved.map(d=>`<div class="tx"><div class="t">${esc(d.title)}<small>${esc(new Date(d.ts||0).toLocaleDateString('ru-RU'))}</small></div><button class="g" data-a="dopen" data-id="${esc(d.id)}">Открыть</button><button class="ic" data-a="ddel" data-id="${esc(d.id)}" aria-label="Удалить">×</button></div>`).join(''):'<p class="mute">Сохранённых документов пока нет.</p>'}</section>`}
+
+async function docxText(buf){
+ const dv=new DataView(buf),dec=new TextDecoder();let e=buf.byteLength-22;
+ while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+ const cnt=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+ for(let i=0;i<cnt;i++){const comp=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+  if(dec.decode(new Uint8Array(buf,p+46,nl))==='word/document.xml'){const data=new Uint8Array(buf,off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true),cs);
+   const xml=comp===0?dec.decode(data):await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+   const d=new DOMParser().parseFromString(xml,'application/xml'),W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+   return [...d.getElementsByTagNameNS(W,'p')].map(pp=>[...pp.getElementsByTagNameNS(W,'*')].map(n=>n.localName==='t'?n.textContent:n.localName==='tab'?'\t':n.localName==='br'?'\n':'').join('')).join('\n')}
+  p+=46+nl+xl+cl}
+ throw 0}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)})}
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+async function pdfLib(){if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');await loadScript(PDFJS+'pdf.worker.min.js')}return window.pdfjsLib}
+async function readPdf(f){
+ const lib=await pdfLib();
+ const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false,useSystemFonts:true}).promise;
+ const pages=[];
+ for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent();let line='';const lines=[];
+  for(const it of tc.items){line+=it.str||'';if(it.hasEOL){lines.push(line);line=''}}if(line)lines.push(line);pages.push(lines.join('\n'))}
+ const text=pages.join('\n\n').trim(),chars=text.replace(/\s/g,''),letters=(chars.match(/\p{L}/gu)||[]).length;
+ if(chars.length>=40&&letters/chars.length>.6)return{text,pages:pdf.numPages};
+ // скан без текстового слоя — превращаем страницы в картинки для распознавания
+ let max=5;try{const l=SAMPLE&&await SAMPLE.limits();if(l&&l.images)max=l.images.maxCount}catch(e){}
+ const imgs=[];
+ for(let i=1;i<=Math.min(pdf.numPages,max);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.7}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+  await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,'image/jpeg',.85)))}
+ return{imgs,pages:pdf.numPages,cut:pdf.numPages>max}}
+async function makePdf(text){
+ if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ const W=1654,H=2339,mm=W/210,L=30*mm,R=15*mm,T=20*mm,B=20*mm,fs=Math.round(14*0.3528*mm),lh=fs*1.5;
+ const font=fs+'px "Times New Roman", Times, serif';
+ const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.font=font;x.textBaseline='top';return{c,x}};
+ const pages=[];let cur=mk(),y=T;pages.push(cur);
+ const nl=()=>{y+=lh;if(y+lh>H-B){cur=mk();pages.push(cur);y=T}};
+ for(const para of String(text).split('\n')){
+  if(!para.trim()){nl();continue}
+  let line='';
+  for(const w of para.split(/(\s+)/)){const t=line+w;if(cur.x.measureText(t).width>W-L-R&&line.trim()){cur.x.fillText(line.trimEnd(),L,y);nl();line=w.trimStart()}else line=t}
+  if(line.trim()){cur.x.fillText(line.trimEnd(),L,y);nl()}}
+ const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+ pages.forEach((p,i)=>{if(i)doc.addPage();doc.addImage(p.c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});
+ return doc.output('blob')}
+function errText(c){return({not_granted:'Нужно разрешить приложению использовать Claude',rate_limited:'Слишком много запросов — попробуйте чуть позже',images_unavailable:'Фото здесь не поддерживается — вставьте текст',image_rejected:'Не удалось прочитать фото — попробуйте другое',invalid_json:'Не получилось разобрать ответ — нажмите ещё раз',prompt_too_large:'Документ слишком большой — проверьте его частями',session_expired:'Войдите в аккаунт заново',refused:'Не удалось обработать этот текст',cancelled:'Остановлено'})[c]||'Ошибка — попробуйте ещё раз'}
+async function doCheck(){
+ if(!SAMPLE){toast('Проверка доступна только внутри Claude');return}
+ const text=docS.text.trim();if(!text&&!docS.img){toast('Загрузите файл или вставьте текст');return}
+ docS.busy=true;docS.result=null;render();
+ const Q='"""';
+ const prompt=`Ты — профессиональный корректор и редактор деловых документов. Основной язык документов — узбекский (латиница или кириллица), иногда русский.
+Язык документа: ${docS.lang}.
+${docS.img?'Документ прислан фотографией: сначала точно распознай весь текст с фото.':''}
+Проверь:
+1) орфографию (для узбекской латиницы — правильные oʻ, gʻ и знак ʼ, правописание по действующим правилам);
+2) грамматику и согласование;
+3) пунктуацию;
+4) деловой стиль: разговорные слова, повторы, неуклюжие обороты;
+5) оформление по правилам делопроизводства Узбекистана: наличие и порядок реквизитов (адресат, дата, номер, заголовок, текст, подпись с должностью и ФИО), структура, абзацы.
+Не меняй смысл, факты, цифры и имена. Если не хватает реквизита — укажи это замечанием с типом «оформление», а в исправленном тексте поставь для него место в квадратных скобках.
+Пояснения (why) пиши по-русски, коротко. Поля was/now — фрагменты на языке документа (для оформления was может быть пустым).
+Ответь ТОЛЬКО JSON:
+{"summary":"1–2 предложения по-русски: общее состояние документа","issues":[{"type":"орфография|грамматика|пунктуация|стиль|оформление","was":"…","now":"…","why":"…"}],"corrected":"полный исправленный текст документа, абзацы через \\n"}
+Если ошибок нет — issues пустой, corrected — исходный текст.
+${text?'ТЕКСТ ДОКУМЕНТА:\n'+Q+'\n'+text.slice(0,60000)+'\n'+Q:''}`;
+ const o={};if(docS.img)o.images=docS.img;
+ try{const r=await SAMPLE.json(prompt,o);
+  docS.result={summary:String(r&&r.summary||''),issues:Array.isArray(r&&r.issues)?r.issues.map(i=>({type:String(i&&i.type||''),was:String(i&&i.was||''),now:String(i&&i.now||''),why:String(i&&i.why||'')})):[]};
+  docS.cor=String(r&&r.corrected||text);
+ }catch(e){toast(errText(e&&e.code))}
+ docS.busy=false;render()}
+async function doWrite(){
+ if(!SAMPLE){toast('Написание доступно только внутри Claude');return}
+ if(!docS.brief.trim()){toast('Опишите, что нужно написать');return}
+ ctl=new AbortController();docS.busy=true;docS.out='';render();
+ const Q='"""';
+ const prompt=`Ты — опытный специалист по делопроизводству в Узбекистане. Составь документ.
+Тип документа: ${docS.wtype}.
+Язык документа: ${docS.wlang} (для узбекской латиницы используй правильные oʻ, gʻ, ʼ).
+Что нужно (со слов пользователя):
+${Q}${docS.brief.slice(0,8000)}${Q}
+Требования: принятая в Узбекистане структура и реквизиты для этого типа документа; официально-деловой стиль; ясные короткие абзацы. Не выдумывай названия организаций, ФИО, номера, суммы и даты, которых нет в описании — вместо них ставь пропуски в квадратных скобках, например [ФИО], [sana].
+Выведи только текст документа, без пояснений и без Markdown-разметки (без *, #).`;
+ try{await SAMPLE(prompt,{signal:ctl.signal,cache:false,onText:({text})=>{docS.out=text;const el=document.getElementById('dout');if(el)el.value=text}})}
+ catch(e){if(e&&e.text)docS.out=e.text;if(!(e&&e.code==='cancelled'))toast(errText(e&&e.code))}
+ docS.busy=false;ctl=null;render()}
+function docTitle(k){if(docS.title&&docS.title.trim())return docS.title.trim().slice(0,60);const t=(docS[k]||'').trim().split('\n').find(l=>l.trim())||'Документ';return (k==='out'?docS.wtype.split(' (')[0]+': ':'')+t.trim().slice(0,60)}
+async function dl(k,f){const text=docS[k]||'';if(!text.trim())return;
+ if(f==='pdf'){toast('Готовлю PDF…');let blob;try{blob=await makePdf(text)}catch(e){toast('Не удалось создать PDF');return}
+  saveBlob(blob,(docTitle(k).replace(/[\\/:*?"<>|]/g,'').slice(0,50)||'document')+'.pdf');return}
+ const html='<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:14pt;line-height:1.5}p{margin:0 0 6pt}</style></head><body>'+text.split('\n').map(l=>'<p>'+(esc(l)||'&nbsp;')+'</p>').join('')+'</body></html>';
+ const name=(docTitle(k).replace(/[\\/:*?"<>|]/g,'').slice(0,50)||'document')+'.doc';
+ saveBlob(new Blob(['﻿'+html],{type:'application/msword'}),name)}
+function delDoc(id){delete docs[id];render();queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const {error}=await SB.from('daybook_docs').delete().eq('id',id);if(error)throw error}).catch(()=>toast('Не удалось удалить'))}
+
+let unlocked=false,pinBuf='',lockMsg='',fails=0,waitUntil=0,forgot=false,secOpen=false,recCode='',lastAct=Date.now(),awayAt=0;
+function locked(){return !!(docs.sec&&docs.sec.hash)&&!unlocked}
+async function H(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function rnd(n,abc){const a=crypto.getRandomValues(new Uint8Array(n));return [...a].map(x=>abc[x%abc.length]).join('')}
+function lockView(){
+ const L=docs.sec.len||4,wait=Math.max(0,Math.ceil((waitUntil-Date.now())/1000));
+ return `<div class="lock"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.8"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+ <h1 style="margin:10px 0 4px">Daybook</h1><p class="mute" style="margin:0">${forgot?'Сброс PIN-кода':'Введите PIN-код'}</p>
+ ${forgot?`<div class="stack2" style="width:100%;max-width:320px;margin-top:18px;text-align:left"><button data-a="tgreset">Отправить код в Telegram</button>
+ <form class="stack2" data-f="tgverify"><input id="tgcode" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из Telegram" aria-label="Код из Telegram"><button class="g">Подтвердить</button></form>
+ <details><summary>У меня есть код восстановления</summary><form class="stack2" data-f="recover" style="margin-top:8px"><input id="recin" name="code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" aria-label="Код восстановления"><button class="g">Сбросить PIN</button></form></details>
+ <button type="button" class="g" data-a="pinforgot">Назад</button></div>`:
+ `<div class="dots">${Array.from({length:L},(_,i)=>`<i class="${i<pinBuf.length?'f':''}"></i>`).join('')}</div>
+ <p class="out" style="min-height:24px;margin:0" role="alert">${wait?`Подождите ${wait} сек.`:esc(lockMsg)}</p>
+ <div class="pad">${['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?`<button data-a="pin" data-v="${k}" aria-label="${k==='⌫'?'Стереть':k}"${wait?' disabled':''}>${k}</button>`:'<span></span>').join('')}</div>
+ <button class="g" data-a="pinforgot" style="margin-top:14px">Забыли PIN?</button>`}</div>`}
+function secCard(){
+ const on=!!(docs.sec&&docs.sec.hash);
+ let h=`<section class="card"><div class="row"><h2 class="sp" style="margin:0">Защита входа</h2><button class="ic" data-a="secopen" aria-label="Закрыть">×</button></div>`;
+ if(recCode)h+=`<div class="card alert" style="margin:12px 0 0"><b>Код восстановления: <span class="num" style="font-size:20px">${esc(recCode)}</span></b><p class="mute" style="margin:6px 0 0">Запишите его. Если забудете PIN, этим кодом можно сбросить блокировку. Больше он не покажется.</p><button class="g" data-a="recok" style="margin-top:8px">Я записал</button></div>`;
+ if(!on)h+=`<p class="mute">Установите PIN-код из 4–6 цифр. Приложение будет спрашивать его при открытии и после 1 минуты без действий.</p>
+ <form class="stack2" data-f="pinset"><input type="password" name="p1" inputmode="numeric" autocomplete="new-password" placeholder="Новый PIN" aria-label="Новый PIN"><input type="password" name="p2" inputmode="numeric" autocomplete="new-password" placeholder="Повторите PIN" aria-label="Повторите PIN"><button>Включить блокировку</button></form>`;
+ else h+=`<p class="mute">Блокировка включена: PIN спрашивается при открытии и после 1 минуты без действий.</p><button data-a="locknow">Заблокировать сейчас</button>
+ <details><summary>Сменить PIN</summary><form class="stack2" data-f="pinchg"><input type="password" name="old" inputmode="numeric" placeholder="Текущий PIN" aria-label="Текущий PIN"><input type="password" name="p1" inputmode="numeric" autocomplete="new-password" placeholder="Новый PIN" aria-label="Новый PIN"><input type="password" name="p2" inputmode="numeric" autocomplete="new-password" placeholder="Повторите новый PIN" aria-label="Повторите новый PIN"><button>Сменить</button></form></details>
+ <details><summary>Отключить блокировку</summary><form class="stack2" data-f="pinoff"><input type="password" name="old" inputmode="numeric" placeholder="Текущий PIN" aria-label="Текущий PIN"><button class="g">Отключить</button></form></details>`;
+ return h+tgCard()+'</section>'}
+async function setPin(p1,p2){
+ if(!/^\d{4,6}$/.test(p1)){toast('PIN — от 4 до 6 цифр');return false}
+ if(p1!==p2){toast('PIN-коды не совпадают');return false}
+ const salt=rnd(16,'0123456789abcdef'),code=rnd(8,'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
+ recCode=code.slice(0,4)+'-'+code.slice(4);unlocked=true;
+ put('sec',{salt,len:p1.length,hash:await H(salt+p1),rhash:await H(salt+code)});return true}
+async function checkPin(p){const s=docs.sec;return !!s&&await H(s.salt+p)===s.hash}
+async function pinKey(v){
+ if(Date.now()<waitUntil)return;
+ if(v==='⌫'){pinBuf=pinBuf.slice(0,-1);lockMsg='';render();return}
+ if(pinBuf.length>=(docs.sec.len||4))return;
+ pinBuf+=v;lockMsg='';render();
+ if(pinBuf.length===(docs.sec.len||4)){
+  if(await checkPin(pinBuf)){unlocked=true;fails=0;pinBuf='';lastAct=Date.now();render()}
+  else{fails++;pinBuf='';lockMsg='Неверный PIN';if(fails>=5){waitUntil=Date.now()+30000;fails=0;const t=setInterval(()=>{render();if(Date.now()>=waitUntil)clearInterval(t)},1000)}render()}}}
+function relock(){if(docs.sec&&docs.sec.hash&&unlocked){unlocked=false;pinBuf='';lockMsg='';forgot=false;secOpen=false;render()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(awayAt&&Date.now()-awayAt>60000)relock()});
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
+setInterval(()=>{if(Date.now()-lastAct>60000)relock()},15000);
+document.addEventListener('keydown',e=>{if(!locked()||forgot)return;if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('⌫')});
+function render(){
+ const tb=document.querySelector('.tabs'),lb=document.getElementById('lockbtn'),ap=document.getElementById('app');
+ if(!UID||recovery){ap.innerHTML=authView();tb.hidden=true;lb.hidden=true;return}
+ if(!loaded){ap.innerHTML='<h1>Daybook</h1><p class="mute">Загрузка…</p>';tb.hidden=true;lb.hidden=true;return}
+ if(locked()){ap.innerHTML=lockView();tb.hidden=true;lb.hidden=true;return}
+ tb.hidden=false;lb.hidden=false;
+ const a=document.activeElement,fid=a&&a.id;
+ const app=document.getElementById('app');
+ const op=[...app.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):''));
+ app.innerHTML=(secOpen?secCard():'')+(tab==='week'?vWeek:tab==='money'?vMoney:tab==='car'?vCar:tab==='docs'?vDocs:vProj)();
+ app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
+ if(fid){const e=document.getElementById(fid);if(e)e.focus()}
+ pending=false}
+
+function editing(){const a=document.activeElement;return a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.type!=='checkbox'&&a.type!=='radio'}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const A=b.dataset.a,id=b.dataset.id;
+ if(A==='tab'){tab=b.dataset.v;render();scrollTo(0,0);return}
+ if(A==='wk'){ws=addD(ws,7*+b.dataset.v);render();return}
+ if(A==='mon'){month=shiftM(month,+b.dataset.v);render();return}
+ if(A==='proj'){proj=b.dataset.v;render();return}
+ if(A==='pin'){pinKey(b.dataset.v);return}
+ if(A==='pinforgot'){forgot=!forgot;render();return}
+ if(A==='secopen'){if(secOpen){secOpen=false;recCode='';render()}else openSec();return}
+ if(A==='authmode'){authMode=authMode==='up'?'in':'up';authMsg='';render();return}
+ if(A==='forgotpass'){const em=(document.querySelector('[data-f=auth] [name=email]')||{}).value||'';if(!em){toast('Введите email');return}SB.auth.resetPasswordForEmail(em.trim(),{redirectTo:location.origin}).then(({error})=>{authMsg=error?'Не удалось отправить письмо':'Письмо со ссылкой для смены пароля отправлено на '+em;render()});return}
+ if(A==='logout'){SB.auth.signOut();return}
+ if(A==='tglink'){fn('link').then(r=>{if(r.code){tgLink=r;render()}else toast(r.error==='no_token'?'Бот ещё не настроен':'Ошибка — попробуйте ещё раз')});return}
+ if(A==='tgcheck'){fn('status').then(r=>{tgSt=r;if(r.linked){tgLink=null;toast('Telegram подключён')}else toast('Пока не подключён — нажмите Start в боте');render()});return}
+ if(A==='tgunlink'){fn('unlink').then(()=>fn('status')).then(r=>{tgSt=r;render()});return}
+ if(A==='pushkey'){fn('pushkey').then(r=>{if(r.push_url){tgSt={...tgSt,push_url:r.push_url};render();toast('Адрес создан')}else toast('Ошибка')});return}
+ if(A==='copypush'){const t=(tgSt&&tgSt.push_url)||'';if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать'));return}
+ if(A==='tgreset'){fn('reset').then(r=>toast(r.ok?'Код отправлен в Telegram':({not_linked:'Telegram не подключён — используйте код восстановления',no_token:'Бот не настроен',wait:'Код уже отправлен — подождите минуту'})[r.error]||'Ошибка — попробуйте ещё раз'));return}
+ if(A==='inrec'){const w=b.closest('[data-in]'),x=INBOX.find(i=>i.id===id);if(!w||!x)return;const amt=+String(w.querySelector('[name=amt]').value).replace(/\s/g,'').replace(',','.');if(!(amt>0)){toast('Введите сумму');return}
+  const d=iso(new Date(x.created_at)),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:w.querySelector('[name=scope]').value,type:w.querySelector('[name=type]').value,amt,cat:w.querySelector('[name=cat]').value,d,note:String(x.text||'').slice(0,80)});
+  INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});put(m,doc);toast('Записано');return}
+ if(A==='indel'){INBOX=INBOX.filter(i=>i.id!==id);SB.from('daybook_inbox').delete().eq('id',id).then(()=>{});render();return}
+ if(A==='limdel'){const L=clone(docs.limits)||{items:{}};delete (L.items||{})[b.dataset.v];put('limits',L);return}
+ if(A==='debtdone'||A==='debtdel'){const D=clone(docs.debts)||{items:[]};const k=(D.items||[]).findIndex(x=>x.id===id);if(k<0)return;if(A==='debtdone'){D.items[k].done=true;D.items[k].doneAt=todayIso();toast('Отмечено: вернули')}else D.items.splice(k,1);put('debts',D);return}
+ if(A==='fueldel'){const fd=clone(docs.fuel)||{items:[]};const x=(fd.items||[]).find(i=>i.id===id);if(!x)return;fd.items=fd.items.filter(i=>i.id!==id);put('fuel',fd);const m='m'+x.d.slice(0,7),doc=clone(docs[m]);if(doc&&x.tx){doc.tx=doc.tx.filter(t=>t.id!==x.tx);put(m,doc)}toast('Заправка удалена');return}
+ if(A==='sendrep'){fn('report').then(r=>toast(r.ok?'Итоги отправлены в Telegram':r.error==='not_linked'?'Сначала подключите Telegram':'Ошибка — попробуйте ещё раз'));return}
+ if(A==='dnew'){Object.assign(docS,{text:'',title:'',fileName:'',curId:null});render();return}
+ if(A==='locknow'){relock();return}
+ if(A==='recok'){recCode='';render();return}
+ if(A==='dmode'){docS.mode=b.dataset.v;render();return}
+ if(A==='dcheck'){doCheck();return}
+ if(A==='dwrite'){doWrite();return}
+ if(A==='dstop'){ctl&&ctl.abort();return}
+ if(A==='dagain'){docS.text=docS.cor;docS.img=null;docS.fileName='';doCheck();return}
+ if(A==='dtocheck'){docS.text=docS.out;docS.img=null;docS.fileName='';docS.result=null;docS.mode='check';render();scrollTo(0,0);return}
+ if(A==='dcopy'){const t=docS[b.dataset.k]||'';if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать'));return}
+ if(A==='ddl'){dl(b.dataset.k,b.dataset.f);return}
+ if(A==='dsave'){const k=b.dataset.k,t=docS[k]||'';if(!t.trim()){toast('Документ пустой');return}const did=docS.curId||'d-'+uid();docS.curId=did;put(did,{title:docTitle(k),text:t,ts:Date.now()});toast('Документ сохранён');return}
+ if(A==='dopen'){const d=docs[id];if(!d)return;Object.assign(docS,{text:String(d.text||''),title:String(d.title||''),fileName:'',curId:id});render();scrollTo(0,0);return}
+ if(A==='ddel'){delDoc(id);if(docS.curId===id)docS.curId=null;toast('Удалено');return}
+ if(A==='tg'||A==='del'||A==='mv'){const i=+b.dataset.d,w=getWeek(ws),k=w.days[i].findIndex(x=>x.id===id);if(k<0)return;
+  if(A==='tg')w.days[i][k].done=b.checked;
+  else if(A==='del')w.days[i].splice(k,1);
+  else{const [t]=w.days[i].splice(k,1);if(i<6){w.days[i+1].push(t)}else{const nw=getWeek(addD(ws,7));nw.days[0].push(t);put(wid(addD(ws,7)),nw)}toast(i<6?'Перенесено на '+DAYS[i+1].toLowerCase():'Перенесено на следующий понедельник')}
+  put(wid(ws),w);return}
+ if(A==='txdel'){const m=b.dataset.m,d=clone(docs[m]);if(!d)return;d.tx=d.tx.filter(t=>t.id!==id);put(m,d);toast('Запись удалена');return}
+ if(A==='cdone'){const c=getCar(),it=c.items.find(x=>x.id===id);if(!it)return;it.lastDate=todayIso();if(c.odo)it.lastKm=c.odo;put('car',c);toast('Отмечено: '+it.name);return}
+ if(A==='cdel'){const c=getCar();c.items=c.items.filter(x=>x.id!==id);put('car',c);return}
+ if(A==='ptg'||A==='pdel'){const p=getProj(proj),k=p.tasks.findIndex(x=>x.id===id);if(k<0)return;if(A==='ptg')p.tasks[k].done=b.checked;else p.tasks.splice(k,1);put('p-'+proj,p);return}
+});
+document.addEventListener('submit',e=>{
+ const f=e.target;e.preventDefault();const F=f.dataset.f,v=n=>(f.elements[n]?f.elements[n].value:'').trim(),n=s=>+String(s).replace(/\s/g,'').replace(',','.');
+ if(F==='pinset'){setPin(v('p1'),v('p2')).then(ok=>ok&&toast('Блокировка включена'));return}
+ if(F==='pinchg'){checkPin(v('old')).then(async ok=>{if(!ok){toast('Неверный текущий PIN');return}if(await setPin(v('p1'),v('p2')))toast('PIN изменён')});return}
+ if(F==='pinoff'){checkPin(v('old')).then(ok=>{if(!ok){toast('Неверный PIN');return}recCode='';delDoc('sec');toast('Блокировка отключена')});return}
+ if(F==='recover'){const c=v('code').toUpperCase().replace(/[^A-Z0-9]/g,''),sc=docs.sec;if(!sc)return;H(sc.salt+c).then(h=>{if(h===sc.rhash){unlocked=true;forgot=false;delDoc('sec');secOpen=true;toast('PIN сброшен — установите новый')}else toast('Неверный код')});return}
+ if(F==='auth'){const em=v('email'),pw=f.elements.pass.value;authMsg='';
+  if(authMode==='up')SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin}}).then(({data,error})=>{if(error){authMsg=/registered|exists/i.test(error.message)?'Такой email уже зарегистрирован — войдите':'Ошибка: '+error.message;render();return}if(!data.session){authMode='in';authMsg='Мы отправили письмо на '+em+'. Откройте ссылку в нём, затем войдите.';render()}});
+  else SB.auth.signInWithPassword({email:em,password:pw}).then(({error})=>{if(error){authMsg=/confirm/i.test(error.message)?'Сначала подтвердите email по ссылке из письма':'Неверный email или пароль';render()}});
+  return}
+ if(F==='newpass'){SB.auth.updateUser({password:f.elements.pass.value}).then(({error})=>{if(error){toast('Не удалось: '+error.message);return}recovery=false;toast('Пароль изменён');render()});return}
+ if(F==='tgverify'){fn('verify',{code:v('code')}).then(r=>{if(r.ok){delete docs.sec;forgot=false;unlocked=true;toast('PIN сброшен — установите новый');openSec()}else toast(({wrong:'Неверный код',expired:'Код устарел — запросите новый',tries:'Слишком много попыток — запросите новый код'})[r.error]||'Ошибка — попробуйте ещё раз')});return}
+ if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
+ if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
+ if(F==='tx'){let amt=n(v('amt'));if(!(amt>0)){toast('Введите сумму');return}let note=v('note');if(v('cur')==='usd'){if(!RATE){toast('Курс $ ещё не загрузился');return}note=(note?note+' · ':'')+'$'+amt;amt=Math.round(amt*RATE)}const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};
+  doc.tx.push({id:uid(),ts:Date.now(),s:f.dataset.s,type:f.querySelector('[name=type]:checked').value,amt,cat:v('cat'),d,note});put(m,doc);toast('Добавлено: '+fmt(amt)+' сум');return}
+ if(F==='limit'){const c=v('cat'),a=n(v('amt')),L=clone(docs.limits)||{items:{}};L.items=L.items||{};if(a>0)L.items[c]=a;else delete L.items[c];put('limits',L);toast(a>0?'Лимит установлен':'Лимит убран');return}
+ if(F==='debt'){const a=n(v('amt')),who=v('who');if(!who||!(a>0)){toast('Укажите кто и сумму');return}const D=clone(docs.debts)||{items:[]};D.items=D.items||[];D.items.push({id:uid(),dir:f.querySelector('[name=dir]:checked').value,who,amt:a,due:v('due'),note:v('note'),d:todayIso(),done:false});put('debts',D);toast('Долг записан');return}
+ if(F==='fuel'){const qty=n(v('qty')),sm=n(v('sum')),odo=n(v('odo'));if(!(qty>0&&sm>0&&odo>0)){toast('Заполните количество, сумму и пробег');return}
+  const d=v('d')||todayIso(),fuel=v('fuel'),txid=uid(),fd=clone(docs.fuel)||{items:[]};fd.items=fd.items||[];fd.items.push({id:uid(),d,fuel,qty,sum:sm,odo,tx:txid});put('fuel',fd);
+  const m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:txid,ts:Date.now(),s:'car',type:'out',amt:sm,cat:fuel==='Бензин'?'Бензин':'Газ (метан / пропан)',d,note:qty+' '+FUELS[fuel]});put(m,doc);
+  const c=getCar();if(odo>(+c.odo||0)){c.odo=odo;put('car',c)}toast('Заправка записана');return}
+ if(F==='odo'){const o=n(v('odo'));if(!(o>=0)){toast('Введите пробег');return}const c=getCar();c.odo=o;put('car',c);toast('Пробег сохранён');return}
+ if(F==='citem'){const c=getCar(),id=f.dataset.id,lk=v('lastKm');const o={id:id||uid(),name:v('name'),km:n(v('km'))||0,mo:n(v('mo'))||0,lastKm:lk===''?'':n(lk),lastDate:v('lastDate')};
+  const k=c.items.findIndex(x=>x.id===id);if(k>=0)c.items[k]=o;else c.items.push(o);put('car',c);toast('Сохранено');return}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.name==='type'&&t.form&&t.form.dataset.f==='tx'){t.form.elements.cat.innerHTML=opts(t.form.dataset.s,t.value);return}
+ if(t.dataset.r!==undefined){const w=getWeek(ws),i=+t.dataset.r;w.refl[i]=w.refl[i]||{};if((w.refl[i][t.dataset.k]||'')===t.value)return;w.refl[i][t.dataset.k]=t.value;put(wid(ws),w);return}
+ if(t.dataset.pn){const p=getProj(proj);if(p.note===t.value)return;p.note=t.value;put('p-'+proj,p)}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
+document.addEventListener('change',async e=>{const t=e.target;
+ const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
+ if(t.id!=='dfile'||!t.files[0])return;const f=t.files[0];
+ Object.assign(docS,{fileName:f.name,curId:null,title:f.name.replace(/\.[^.]+$/,'')});
+ try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){toast('Читаю PDF…');const r=await readPdf(f);if(r.text){docS.text=r.text;docS.fileName+=` (${r.pages} стр.)`}else{toast('Это скан без текстового слоя — текст из него достать нельзя');docS.fileName=''}}
+  else if(/\.docx$/i.test(f.name))docS.text=await docxText(await f.arrayBuffer());
+  else if(/\.txt$/i.test(f.name)||f.type.startsWith('text/'))docS.text=await f.text();
+  else{toast('Поддерживаются PDF, .docx и .txt');docS.fileName=''}
+ }catch(er){toast('Не удалось прочитать файл — вставьте текст вручную');docS.fileName=''}
+ render()});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!editing())render()},0));
+
+const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
+const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
+let UID=null,loaded=false,INBOX=[],chan=null,authMode='in',authMsg='',recovery=false,tgSt=null,tgLink=null;
+function refresh(){if(editing())pending=true;else render()}
+async function fn(a,body){
+ const {data:{session}}=await SB.auth.getSession();if(!session)return{error:'auth'};
+ try{const r=await fetch(SUPA_URL+'/functions/v1/daybook?a='+a,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:ANON},body:JSON.stringify(body||{})});return await r.json()}
+ catch(e){return{error:'network'}}}
+async function loadAll(){
+ const [d,ib]=await Promise.all([SB.from('daybook_docs').select('id,data'),SB.from('daybook_inbox').select('*').order('created_at',{ascending:false})]);
+ if(d.error){toast('Нет связи с базой — проверьте интернет');return}
+ const n={};(d.data||[]).forEach(r=>{n[r.id]=r.data});docs=n;INBOX=ib.data||[];loaded=true;refresh();if(!RATE)fn('rate').then(r=>{if(r&&r.rate){RATE=+r.rate;refresh()}})}
+function subscribe(){
+ if(chan)SB.removeChannel(chan);
+ chan=SB.channel('daybook-'+UID)
+  .on('postgres_changes',{event:'*',schema:'public',table:'daybook_docs',filter:'user_id=eq.'+UID},p=>{if(p.eventType==='DELETE'){if(p.old&&p.old.id)delete docs[p.old.id]}else docs[p.new.id]=p.new.data;refresh()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'daybook_inbox',filter:'user_id=eq.'+UID},p=>{if(p.eventType==='DELETE')INBOX=INBOX.filter(x=>x.id!==(p.old&&p.old.id));else if(p.eventType==='INSERT'&&!INBOX.some(x=>x.id===p.new.id)){INBOX.unshift(p.new);toast('Новая операция во «Входящих»')}refresh()})
+  .subscribe()}
+function authView(){
+ if(recovery)return `<div class="lock"><h1>Daybook</h1><p class="mute">Придумайте новый пароль</p><form class="stack2" data-f="newpass" style="width:100%;max-width:340px;margin-top:16px"><input type="password" name="pass" placeholder="Новый пароль (от 8 символов)" autocomplete="new-password" minlength="8" required><button>Сохранить пароль</button></form></div>`;
+ const up=authMode==='up';
+ return `<div class="lock"><h1>Daybook</h1><p class="mute">${up?'Создайте аккаунт — это нужно один раз':'Войдите в свой аккаунт'}</p>
+ <form class="stack2" data-f="auth" style="width:100%;max-width:340px;margin-top:16px">
+ <input type="email" name="email" placeholder="Email" autocomplete="email" required aria-label="Email">
+ <input type="password" name="pass" placeholder="Пароль (от 8 символов)" autocomplete="${up?'new-password':'current-password'}" minlength="8" required aria-label="Пароль">
+ <button>${up?'Создать аккаунт':'Войти'}</button>
+ <button type="button" class="g" data-a="authmode">${up?'У меня уже есть аккаунт':'Создать аккаунт'}</button>
+ ${up?'':'<button type="button" class="ic" style="width:100%;font-size:15px;color:var(--acc)" data-a="forgotpass">Забыли пароль?</button>'}
+ ${authMsg?`<p class="mute" role="status">${esc(authMsg)}</p>`:''}</form></div>`}
+function openSec(){secOpen=true;tgSt=null;tgLink=null;render();scrollTo(0,0);fn('status').then(r=>{tgSt=r;if(secOpen)render()})}
+function tgCard(){
+ let h=`<h2 style="margin-top:22px">Telegram-бот</h2>`;
+ if(!tgSt)return h+'<p class="mute">Загрузка…</p>';
+ if(tgSt.error)return h+'<p class="mute">Не удалось проверить — нет связи.</p>';
+ if(!tgSt.token)return h+'<p class="mute">Бот ещё не настроен: нужно добавить токен бота в Supabase (см. инструкцию).</p>';
+ if(tgSt.linked)h+=`<p class="mute">Подключён${tgSt.bot?': @'+esc(tgSt.bot):''}. Бот присылает коды сброса PIN, напоминания о ТО, долгах и лимитах (каждый день в 9:00), а 1-го числа — итоги месяца. Боту можно писать расходы: «такси 25000», команды /report и /month.</p><div class="btns"><button data-a="sendrep">Прислать итоги прошлого месяца</button><button class="g" data-a="tgunlink">Отключить</button></div>`;
+ else if(tgLink)h+=`<p class="mute">Откройте бота и нажмите «Start». Ссылка действует 15 минут.</p><div class="btns"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://t.me/${encodeURIComponent(tgLink.bot)}?start=${encodeURIComponent(tgLink.code)}" target="_blank" rel="noopener">Открыть @${esc(tgLink.bot)}</a><button class="g" data-a="tgcheck">Я нажал Start</button></div>`;
+ else h+=`<p class="mute">Нужен для сброса PIN и быстрой записи расходов сообщением.</p><button data-a="tglink">Подключить Telegram</button>`;
+ h+=`<h2 style="margin-top:22px">Уведомления SQB</h2><p class="mute">Уведомления SQB Mobile с телефона можно автоматически пересылать сюда — они попадут во «Входящие» в разделе Деньги.</p>`;
+ if(tgSt.push_url)h+=`<input readonly id="pushurl" value="${esc(tgSt.push_url)}" aria-label="Адрес для уведомлений"><div class="btns"><button data-a="copypush">Копировать адрес</button><button class="g" data-a="pushkey">Новый адрес</button></div>
+ <details><summary>Как настроить в MacroDroid</summary><ol class="mute" style="padding-left:20px;margin:6px 0">
+ <li>Установите MacroDroid из Play Маркета и создайте макрос.</li>
+ <li>Триггер: «Уведомление» → «Уведомление получено» → приложение SQB Mobile.</li>
+ <li>Действие: «HTTP-запрос», метод POST, адрес — скопированный выше, тело (text/plain): <code>[notification_title] [notification]</code>.</li>
+ <li>Сохраните макрос и разрешите MacroDroid доступ к уведомлениям.</li></ol>
+ <p class="mute" style="margin:0">Адрес секретный: не показывайте его никому. Если засветился — нажмите «Новый адрес».</p></details>`;
+ else h+=`<button class="g" data-a="pushkey">Создать адрес</button>`;
+ return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button>`}
+function inboxCard(){
+ if(!INBOX.length)return '';
+ return `<section class="card alert"><h2>Входящие (${INBOX.length})</h2><p class="mute" style="margin-top:0">Из уведомлений банка и сообщений боту. Проверьте и запишите.</p>${INBOX.map(x=>`<div class="svc" data-in="${esc(x.id)}">
+ <div class="mute" style="font-size:13px">${esc(new Date(x.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${x.source==='sqb'?'SQB':'Telegram'}</div>
+ <div style="margin:4px 0 8px;overflow-wrap:anywhere">${esc(x.text)}</div>
+ <div class="grid2"><input name="amt" inputmode="decimal" value="${esc(x.amount??'')}" aria-label="Сумма"><select name="type" aria-label="Тип"><option value="out"${x.type!=='in'?' selected':''}>Расход</option><option value="in"${x.type==='in'?' selected':''}>Доход</option></select>
+ <select name="scope" aria-label="Раздел">${Object.entries(SCOPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select name="cat" aria-label="Категория">${opts('personal',x.type==='in'?'in':'out')}</select>
+ <button data-a="inrec" data-id="${esc(x.id)}">Записать</button><button class="g" data-a="indel" data-id="${esc(x.id)}">Удалить</button></div></div>`).join('')}</section>`}
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+if(!SB){document.getElementById('app').innerHTML='<h1>Daybook</h1><p class="mute">Не удалось загрузить приложение — проверьте интернет и обновите страницу.</p>'}
+else{
+ SB.auth.onAuthStateChange((ev,session)=>{
+  if(ev==='PASSWORD_RECOVERY')recovery=true;
+  const id=session&&session.user?session.user.id:null;
+  if(id!==UID){UID=id;docs={};INBOX=[];loaded=false;unlocked=false;secOpen=false;
+   if(UID)setTimeout(()=>{loadAll();subscribe()},0);else{if(chan){SB.removeChannel(chan);chan=null}}}
+  setTimeout(render,0)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&UID)loadAll()});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
