@@ -353,7 +353,7 @@ function vWeek(){
  <div class="bars" style="margin-top:10px">${counts.map((c,i)=>`<div><i class="${c[0]?'':'e'}" style="height:${c[0]/mx*70}%"></i>${DS[i]}</div>`).join('')}</div></div></div>${sum3(wtx)}</section>`;
  {const ti=Math.round((new Date(t+'T00:00')-ws)/864e5),di=ti>=0&&ti<7?ti:0;
  h+=`<section class="card qadd"><h2>Новая задача</h2><form class="stack2" data-f="qtask"><input id="qadd" name="t" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" aria-label="Текст задачи"><div id="qhint" class="qhint">Можно писать: «завтра», «в пятницу», «5.12», «15:00», «!1» — важно, «каждый день»</div>
- <div class="add" style="margin:0"><select name="d" aria-label="День">${DAYS.map((n,i)=>`<option value="${i}"${i===di?' selected':''}>${i===ti?'Сегодня':i===ti+1?'Завтра':n} · ${fD(addD(ws,i))}</option>`).join('')}</select><input type="time" name="tm" aria-label="Время" style="width:7.2em;flex:none"></div><button type="submit">Добавить</button></form></section>`}
+ <div class="add" style="margin:0"><select name="d" aria-label="День">${DAYS.map((n,i)=>`<option value="${i}"${i===di?' selected':''}>${i===ti?'Сегодня':i===ti+1?'Завтра':n}, ${pad(addD(ws,i).getDate())}.${pad(addD(ws,i).getMonth()+1)}</option>`).join('')}</select><input type="time" name="tm" aria-label="Время" title="Время (необязательно)" style="width:7.2em;flex:none"></div><button type="submit">Добавить</button></form></section>`}
  h+=habitsCard();
  {const soon=billsState(t.slice(0,7)).filter(x=>!x.paid&&x.d<=iso(addD(new Date(t+'T00:00'),3)));if(soon.length)h+=`<section class="card alert"><h2>Скоро платежи</h2>${soon.map(x=>`<div class="row"><span class="sp">${esc(x.b.name)} · ${esc(fD(new Date(x.d+'T00:00')))}</span><b class="num out">${fmt(x.b.amt)}</b></div>`).join('')}<button class="g" data-a="tab" data-v="money" style="margin-top:10px">Открыть</button></section>`}
  if(INBOX.length)h+=`<section class="card alert"><div class="row"><span class="sp">Во «Входящих»: ${INBOX.length} — из банка или бота</span><button class="g" data-a="tab" data-v="money">Разобрать</button></div></section>`;
@@ -900,7 +900,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='18 · 29.11';
+const APPV='19 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
