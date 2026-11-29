@@ -170,6 +170,123 @@ function report(docs: Record<string, any>, month: string) {
 }
 
 // Ежедневные проверки: ТО, долги, лимиты, отчёт 1-го числа
+
+const DOW = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
+const RMON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+function lastDayOf(month: string) {
+  const [yy, mm] = month.split("-").map(Number);
+  return new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+}
+const dueDate = (month: string, day: number) => `${month}-${String(Math.min(+day || 1, lastDayOf(month))).padStart(2, "0")}`;
+const dayDiff = (a: string, b: string) => Math.round((new Date(a + "T00:00:00Z").getTime() - new Date(b + "T00:00:00Z").getTime()) / 864e5);
+const shortDate = (d: string) => `${+d.slice(8)} ${RMON[+d.slice(5, 7) - 1]}`;
+
+// Неоплаченные платежи месяца: регулярные и кредиты
+function unpaid(docs: Record<string, any>, month: string) {
+  const out: { name: string; amt: number; d: string }[] = [];
+  const B = docs.bills;
+  const paid: string[] = B?.paid?.[month] ?? [];
+  for (const b of B?.items ?? []) if (!paid.includes(b.id)) out.push({ name: b.name, amt: +b.amt || 0, d: dueDate(month, b.day) });
+  for (const L of docs.loans?.items ?? []) {
+    const pay = +L.pay || 0;
+    const total = +L.term && pay ? pay * +L.term : +L.amount || 0;
+    if ((+L.paid || 0) >= total) continue;
+    if (String(L.start ?? "").slice(0, 7) > month) continue;
+    if ((L.payments ?? []).some((p: any) => String(p.d).startsWith(month))) continue;
+    out.push({ name: "Кредит: " + L.name, amt: pay, d: dueDate(month, L.day) });
+  }
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+
+// Утренняя сводка
+function morningText(docs: Record<string, any>, today: string) {
+  const month = today.slice(0, 7);
+  const dt = new Date(today + "T00:00:00Z");
+  const dow = (dt.getUTCDay() + 6) % 7;
+  const mon = new Date(dt.getTime() - dow * 864e5).toISOString().slice(0, 10);
+  const lines = [`☀️ Доброе утро! Сегодня ${DOW[dow]}, ${shortDate(today)}`];
+  const week = docs["w" + mon];
+  const tasks: any[] = (week?.days?.[dow] ?? []).filter((t: any) => !t.done);
+  tasks.sort((a, b) => (a.tm || "99").localeCompare(b.tm || "99") || (+a.pr || 9) - (+b.pr || 9));
+  lines.push("");
+  if (tasks.length) {
+    lines.push(`📋 Задачи на сегодня (${tasks.length}):`);
+    tasks.slice(0, 15).forEach((t) => lines.push(`• ${t.tm ? t.tm + " — " : ""}${+t.pr === 1 ? "❗ " : ""}${t.t}`));
+    if (tasks.length > 15) lines.push(`…и ещё ${tasks.length - 15}`);
+  } else lines.push("📋 Задач на сегодня нет — добавьте в приложении или голосом.");
+  let late = 0;
+  for (let i = 0; i < dow; i++) late += (week?.days?.[i] ?? []).filter((t: any) => !t.done).length;
+  if (late) lines.push(`⏳ Не сделано с прошлых дней недели: ${late}`);
+  const H = docs.habits?.items ?? [];
+  if (H.length) lines.push(`🔁 Привычки: ${H.map((h: any) => h.name).join(", ")}`);
+
+  const lim = new Date(dt.getTime() + 3 * 864e5).toISOString().slice(0, 10);
+  const pays = unpaid(docs, month).filter((x) => x.d <= lim);
+  if (pays.length) {
+    lines.push("", "💳 Платежи:");
+    pays.forEach((x) => {
+      const df = dayDiff(x.d, today);
+      lines.push(`• ${df < 0 ? "⚠️ просрочено " + shortDate(x.d) : df === 0 ? "сегодня" : df === 1 ? "завтра" : shortDate(x.d)}: ${x.name} — ${fmt(x.amt)} сум`);
+    });
+    if (pays.length > 1) lines.push(`Итого: ${fmt(pays.reduce((a, x) => a + x.amt, 0))} сум`);
+  }
+  const inc = (docs.income?.items ?? []).filter((it: any) => dueDate(month, it.day) === today);
+  if (inc.length) lines.push("", "💰 Сегодня ожидается: " + inc.map((it: any) => `${it.name} — ${fmt(+it.plan || 0)} сум`).join(", "));
+
+  const car = docs.car;
+  if (car?.items) {
+    const cl = car.items.map((it: any) => ({ it, s: carStatus(it, +car.odo || 0, today) })).filter((x: any) => x.s.lv);
+    if (cl.length) {
+      lines.push("", "🚗 Машина:");
+      cl.slice(0, 5).forEach((x: any) => lines.push(`• ${x.it.name} — ${x.s.txt}`));
+    }
+  }
+  return lines.join("\n");
+}
+
+async function sendBackup(user_id: string, chat_id: number, docs: Record<string, any>, caption: string) {
+  const today = tashToday();
+  const json = JSON.stringify({ app: "daybook", v: 1, at: new Date().toISOString(), docs }, null, 1);
+  const fd = new FormData();
+  fd.append("chat_id", String(chat_id));
+  fd.append("caption", caption);
+  fd.append("document", new Blob([json], { type: "application/json" }), `daybook-${today}.json`);
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendDocument`, { method: "POST", body: fd });
+  const o = await r.json();
+  if (!o.ok) throw new Error("backup_failed");
+  return true;
+}
+
+// Пробег из Telegram
+async function setOdo(user_id: string, chat: number, km: number, docs: Record<string, any>, force: boolean) {
+  const car = docs.car ?? {};
+  const cur = +car.odo || 0;
+  if (km < cur && !force) {
+    await tg("sendMessage", { chat_id: chat, text: `Сейчас сохранено ${fmt(cur)} км — это больше, чем ${fmt(km)}. Если всё верно, напишите: «пробег ${km}».` });
+    return;
+  }
+  car.odo = km;
+  await db.from("daybook_docs").upsert({ user_id, id: "car", data: car, updated_at: new Date().toISOString() });
+  const notify: Record<string, string> = { ...(docs.notify?.sent ?? {}) };
+  let ch = false;
+  for (const k of Object.keys(notify)) if (k.startsWith("odoask:")) { delete notify[k]; ch = true; }
+  if (ch) await db.from("daybook_docs").upsert({ user_id, id: "notify", data: { sent: notify }, updated_at: new Date().toISOString() });
+  const today = tashToday();
+  const near = (car.items ?? [])
+    .filter((it: any) => +it.km && it.lastKm !== "" && it.lastKm != null)
+    .map((it: any) => ({ it, left: +it.lastKm + +it.km - km }))
+    .sort((a: any, b: any) => a.left - b.left)
+    .slice(0, 3);
+  const lines = [`✅ Пробег ${fmt(km)} км сохранён.`];
+  if (near.length) {
+    lines.push("", "Ближайшее обслуживание:");
+    near.forEach((x: any) => lines.push(`• ${x.it.name} — ${x.left >= 0 ? "через " + fmt(x.left) + " км" : "просрочено на " + fmt(-x.left) + " км"}`));
+  }
+  const due = (car.items ?? []).filter((it: any) => carStatus(it, km, today).lv === "due");
+  if (due.length) lines.push("", "⚠️ Пора сделать: " + due.map((it: any) => it.name).join(", "));
+  await tg("sendMessage", { chat_id: chat, text: lines.join("\n") });
+}
+
 async function dailyFor(user_id: string, chat_id: number) {
   const docs = await loadDocs(user_id);
   const today = tashToday();
@@ -278,13 +395,19 @@ async function dailyFor(user_id: string, chat_id: number) {
     if (!notify[key]) { notify[key] = today; msgs.push(report(docs, pm)); }
   }
 
-  if (!msgs.length) return 0;
+  let bak = false;
+  if (today.endsWith("-01") && !notify[`bak:${month}`]) {
+    notify[`bak:${month}`] = today;
+    bak = true;
+  }
+  if (!msgs.length && !bak) return 0;
   for (const m of msgs) await tg("sendMessage", { chat_id, text: m });
+  if (bak) { try { await sendBackup(user_id, chat_id, docs, `🗂 Резервная копия Daybook на ${shortDate(today)}. Восстановить: приложение → замок → «Восстановить из файла».`); } catch (e) { console.error(e); delete notify[`bak:${month}`]; } }
   // чистим старые отметки (старше ~4 месяцев)
   const cut = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
   for (const [k, v] of Object.entries(notify)) if (v < cut) delete notify[k];
   await db.from("daybook_docs").upsert({ user_id, id: "notify", data: { sent: notify }, updated_at: new Date().toISOString() });
-  return msgs.length;
+  return msgs.length + (bak ? 1 : 0);
 }
 
 Deno.serve(async (req) => {
@@ -308,7 +431,7 @@ Deno.serve(async (req) => {
           if (data && data.link_exp && new Date(data.link_exp) > new Date()) {
             await db.from("daybook_tg").update({ chat_id: null }).eq("chat_id", chat);
             await db.from("daybook_tg").update({ chat_id: chat, link_code: null, link_exp: null }).eq("user_id", data.user_id);
-            await tg("sendMessage", { chat_id: chat, text: "✅ Telegram подключён к Daybook.\n\nСюда будут приходить коды для сброса PIN, напоминания о ТО, долгах и лимитах, а 1-го числа — итоги месяца.\n\nМожно записывать расходы сообщением: «такси 25000» или «+500000 зарплата» — они попадут во «Входящие» в разделе Деньги.\n\nКоманды: /report — итоги прошлого месяца, /month — текущий месяц." });
+            await tg("sendMessage", { chat_id: chat, text: "✅ Telegram подключён к Daybook.\n\nКаждое утро в 6:45 — сводка дня: задачи, платежи, машина. Ещё сюда приходят напоминания о задачах (за 1 час и за 30 минут), кредитах, платежах, ТО, долгах, лимитах и документах машины, коды сброса PIN, а 1-го числа — итоги месяца и резервная копия.\n\nМожно записывать расходы сообщением: «такси 25000» или «+500000 зарплата».\nПробег: «пробег 85400».\n\nКоманды: /today — сводка дня, /report — итоги прошлого месяца, /month — текущий месяц." });
             return j({ ok: true });
           }
           await tg("sendMessage", { chat_id: chat, text: "Код не подошёл или устарел. Откройте Daybook → значок замка → «Подключить Telegram» и попробуйте снова." });
@@ -321,6 +444,23 @@ Deno.serve(async (req) => {
       if (!row) {
         await tg("sendMessage", { chat_id: chat, text: "Сначала подключите бота в приложении Daybook." });
         return j({ ok: true });
+      }
+      if (text === "/today") {
+        const docs = await loadDocs(row.user_id);
+        await tg("sendMessage", { chat_id: chat, text: morningText(docs, tashToday()) });
+        return j({ ok: true });
+      }
+      {
+        const om = text.replace(/\u00a0/g, " ").match(/^(пробег|одометр|odo)?\s*:?\s*(\d[\d\s]{1,8}\d)\s*(км)?$/i);
+        if (om) {
+          const km = Number(om[2].replace(/\s/g, ""));
+          const docs = await loadDocs(row.user_id);
+          const asked = Object.entries(docs.notify?.sent ?? {}).some(([k, v]) => k.startsWith("odoask:") && dayDiff(tashToday(), String(v)) <= 3);
+          if ((om[1] || om[3] || asked) && km >= 100 && km < 2000000) {
+            await setOdo(row.user_id, chat, km, docs, !!om[1]);
+            return j({ ok: true });
+          }
+        }
       }
       if (text === "/report" || text === "/month") {
         const docs = await loadDocs(row.user_id);
@@ -348,6 +488,35 @@ Deno.serve(async (req) => {
       let sent = 0;
       for (const r of rows ?? []) {
         try { sent += await dailyFor(r.user_id, r.chat_id); } catch (e) { console.error(e); }
+      }
+      return j({ ok: true, sent });
+    }
+
+    // Утренняя сводка в 6:45 (по воскресеньям ещё вопрос о пробеге)
+    if (a === "morning") {
+      const body = await req.json().catch(() => ({}));
+      const { data: cfg } = await db.from("daybook_cfg").select("value").eq("key", "cron").maybeSingle();
+      if (!cfg || body.k !== cfg.value) return j({ ok: false }, 403);
+      if (!TOKEN) return j({ ok: true, skipped: "no_token" });
+      const today = tashToday();
+      const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
+      const { data: rows } = await db.from("daybook_tg").select("user_id,chat_id").not("chat_id", "is", null);
+      let sent = 0;
+      for (const r of rows ?? []) {
+        try {
+          const docs = await loadDocs(r.user_id);
+          const notify: Record<string, string> = { ...(docs.notify?.sent ?? {}) };
+          if (notify[`am:${today}`]) continue;
+          notify[`am:${today}`] = today;
+          await tg("sendMessage", { chat_id: r.chat_id, text: morningText(docs, today) });
+          sent++;
+          if (dow === 6) {
+            notify[`odoask:${today}`] = today;
+            const odo = +docs.car?.odo || 0;
+            await tg("sendMessage", { chat_id: r.chat_id, text: `🚗 Какой сейчас пробег у Cobalt?${odo ? ` (в приложении: ${fmt(odo)} км)` : ""}\nОтветьте числом, например: 85400` });
+          }
+          await db.from("daybook_docs").upsert({ user_id: r.user_id, id: "notify", data: { sent: notify }, updated_at: new Date().toISOString() });
+        } catch (e) { console.error(e); }
       }
       return j({ ok: true, sent });
     }
@@ -433,7 +602,7 @@ Deno.serve(async (req) => {
     if (a === "link") {
       if (!TOKEN) return j({ error: "no_token" });
       await tg("setWebhook", { url: `${FN_URL}?a=tg`, secret_token: await secret(), allowed_updates: ["message"] });
-      await tg("setMyCommands", { commands: [{ command: "report", description: "Итоги прошлого месяца" }, { command: "month", description: "Текущий месяц" }] }).catch(() => {});
+      await tg("setMyCommands", { commands: [{ command: "today", description: "Сводка на сегодня" }, { command: "report", description: "Итоги прошлого месяца" }, { command: "month", description: "Текущий месяц" }] }).catch(() => {});
       const code = rand(8, "ABCDEFGHJKMNPQRSTUVWXYZ23456789");
       await db.from("daybook_tg").update({ link_code: code, link_exp: new Date(Date.now() + 15 * 60e3).toISOString() }).eq("user_id", user.id);
       const bot = (await tg("getMe")).result?.username;
@@ -454,6 +623,13 @@ Deno.serve(async (req) => {
       const docs = await loadDocs(user.id);
       const m0 = String(body.month || addMonths(tashToday().slice(0, 7), -1));
       await tg("sendMessage", { chat_id: row.chat_id, text: report(docs, m0) });
+      return j({ ok: true });
+    }
+    if (a === "backup") {
+      if (!TOKEN) return j({ error: "no_token" });
+      if (!row.chat_id) return j({ error: "not_linked" });
+      const docs = await loadDocs(user.id);
+      await sendBackup(user.id, row.chat_id, docs, "🗂 Резервная копия Daybook. Восстановить: приложение → замок → «Восстановить из файла».");
       return j({ ok: true });
     }
     if (a === "reset") {

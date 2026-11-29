@@ -138,8 +138,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .ucol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;background:var(--bg);border-radius:10px;overflow:hidden;opacity:.45}
 .ucol i{display:block;width:100%}.ub.on .ucol{opacity:1}.ub.on .um,.ub.on .uv{color:var(--ink);font-weight:700}
 .cv{display:flex;align-items:center;gap:8px;margin-top:4px;min-height:28px}.cv .cvb{padding:3px 10px;min-height:28px;font-size:13px;border-radius:14px;background:transparent;color:var(--mute);border:1px solid var(--line);box-shadow:none;width:auto}.cv .cvb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.cvh{color:var(--mute);font-size:12.5px}
+.pc{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.pc.today .pcd b{color:var(--acc)}.pcd{width:42px;flex:none;text-align:center;line-height:1.1}.pcd b{display:block;font-size:20px}.pcd small{color:var(--mute);font-size:12px}.pci{flex:1;min-width:0;display:grid;gap:4px}.pci .row{flex-wrap:nowrap}.pci .sp{min-width:0}
+button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{flex:none!important;width:52px;font-size:20px;padding:0}.mic.on{background:var(--out);color:#fff;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.6}}
+#net{position:fixed;left:12px;max-width:calc(100% - 96px);top:calc(env(safe-area-inset-top) + 12px);z-index:60;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;pointer-events:none}#net[hidden]{display:none}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
-@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
 </style>
 </head>
@@ -199,10 +202,7 @@ function clone(o){return o?JSON.parse(JSON.stringify(o)):o}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
 function todayIso(){return iso(new Date())}
 
-function put(id,data){
- docs[id]=data;render();
- queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const {error}=await SB.from('daybook_docs').upsert({user_id:UID,id,data,updated_at:new Date().toISOString()});if(error)throw error}).catch(()=>toast('Не удалось сохранить — проверьте интернет'));
-}
+function put(id,data){docs[id]=data;render();OQ[id]={data,ts:Date.now()};qSave();cacheSave();syncDoc(id)}
 function wid(d){return 'w'+iso(d)}
 function getWeek(d){const w=clone(docs[wid(d)])||{};w.days=w.days||[[],[],[],[],[],[],[]];w.refl=w.refl||[{},{},{},{},{},{},{}];return w}
 function allTx(){return rawTx().filter(t=>stashOpen||(t.acc!=='stash'&&t.to!=='stash'))}
@@ -250,6 +250,7 @@ function parseTask(raw){
  const cut=re=>{const m=s.match(re);if(m){s=s.replace(m[0],' ');return m}return null};
  let m,tm='';
  if((m=cut(/\s(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)\s/i)))tm=m[1].padStart(2,'0')+':'+m[2];
+ else if((m=cut(/\s(?:в\s+)?(\d{1,2})(?:\s*час(?:а|ов)?)?(?:\s+(\d{1,2})(?:\s*минут\w*)?)?\s+(утра|вечера|дня|ночи)\s/i))||(m=cut(/\sв\s+(\d{1,2})\s*час(?:а|ов)?(?:\s+(\d{1,2})(?:\s*минут\w*)?)?()\s/i))){let hh=+m[1];const mm=+(m[2]||0);if(/вечера|дня/i.test(m[3]||'')&&hh<12)hh+=12;if(/ночи/i.test(m[3]||'')&&hh===12)hh=0;if(hh<24&&mm<60)tm=pad(hh)+':'+pad(mm)}
  if(cut(/\s(каждый день|ежедневно)\s/i))rep='d';else if(cut(/\s(каждую неделю|еженедельно)\s/i))rep='w';else if(cut(/\s(каждый месяц|ежемесячно)\s/i))rep='m';
  if((m=cut(/\s!(1|2|3)\s/)))pr=+m[1];else if(cut(/\s!!!\s/))pr=1;else if(cut(/\s!!\s/))pr=2;else if(cut(/\s!\s/))pr=3;
  if(cut(/\sпослезавтра\s/i))date=addD(t0,2);
@@ -354,10 +355,10 @@ function vWeek(){
  <section class="card"><div class="hero">${ring(all?done/all:0,104,11)}<div><b style="font-size:20px">${done} из ${all}</b><div class="mute">задач выполнено</div>
  <div class="bars" style="margin-top:10px">${counts.map((c,i)=>`<div><i class="${c[0]?'':'e'}" style="height:${c[0]/mx*70}%"></i>${DS[i]}</div>`).join('')}</div></div></div>${sum3(wtx)}</section>`;
  {const ti=Math.round((new Date(t+'T00:00')-ws)/864e5),di=ti>=0&&ti<7?ti:0;
- h+=`<section class="card qadd"><h2>Новая задача</h2><form class="stack2" data-f="qtask"><input id="qadd" name="t" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" aria-label="Текст задачи"><div id="qhint" class="qhint">Можно писать: «завтра», «в пятницу», «5.12», «15:00», «!1» — важно, «каждый день»</div>
+ h+=`<section class="card qadd"><h2>Новая задача</h2><form class="stack2" data-f="qtask"><div class="add" style="margin:0"><input id="qadd" name="t" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" aria-label="Текст задачи">${(window.SpeechRecognition||window.webkitSpeechRecognition)?'<button type="button" class="g mic" data-a="voice" aria-label="Надиктовать задачу">🎤</button>':''}</div><div id="qhint" class="qhint">Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»</div>
  <div class="add" style="margin:0"><select name="d" aria-label="День">${DAYS.map((n,i)=>`<option value="${i}"${i===di?' selected':''}>${i===ti?'Сегодня':i===ti+1?'Завтра':n}, ${pad(addD(ws,i).getDate())}.${pad(addD(ws,i).getMonth()+1)}</option>`).join('')}</select><input type="time" name="tm" aria-label="Время" title="Время (необязательно)" style="width:7.2em;flex:none"></div><button type="submit">Добавить</button></form></section>`}
  h+=habitsCard();
- {const lim3=iso(addD(new Date(t+'T00:00'),3)),soon=[...billsState(t.slice(0,7)).filter(x=>!x.paid&&x.d<=lim3),...((docs.loans&&docs.loans.items)||[]).map(L=>({L,i:loanInfo(L)})).filter(x=>!x.i.done&&!x.i.paidThis&&x.i.due<=lim3).map(x=>({b:{name:'Кредит: '+x.L.name,amt:x.i.pay},d:x.i.due}))];if(soon.length)h+=`<section class="card alert"><h2>Скоро платежи</h2>${soon.map(x=>`<div class="row"><span class="sp">${esc(x.b.name)} · ${esc(fD(new Date(x.d+'T00:00')))}</span><b class="num out">${fmt(x.b.amt)}</b></div>`).join('')}${soon.length>1?(()=>{const tot=soon.reduce((a,x)=>a+(+x.b.amt||0),0);return `<div class="row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b class="sp">Итого · ${soon.length} ${soon.length<5?'платежа':'платежей'}</b><span style="text-align:right"><b class="num out">${fmt(tot)} сум</b>${usd(tot)}</span></div>`})():''}<button class="g" data-a="tab" data-v="money" style="margin-top:10px">Открыть</button></section>`}
+ {const m0=t.slice(0,7),lim3=iso(addD(new Date(t+'T00:00'),3)),soon=monthEvents(m0).filter(x=>x.k!=='inc'&&!x.paid&&x.d<=lim3);if(soon.length){const tot=soon.reduce((a,x)=>a+x.amt,0);h+=`<section class="card alert"><h2>Скоро платежи</h2>${soon.map(x=>`<div class="row"><span class="sp">${esc(x.name)} · <span class="${x.d<t?'out':'mute'}">${esc(fD(new Date(x.d+'T00:00')))}</span></span><b class="num out">${fmt(x.amt)}</b><button class="g ok" data-a="${x.a}" data-id="${esc(x.id)}" data-m="${m0}" aria-label="Отметить оплаченным: ${esc(x.name)}">✓</button></div>`).join('')}${soon.length>1?`<div class="row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b class="sp">Итого · ${soon.length} ${soon.length<5?'платежа':'платежей'}</b><span style="text-align:right"><b class="num out">${fmt(tot)} сум</b>${usd(tot)}</span></div>`:''}<p class="mute" style="font-size:13px;margin:8px 0 0">✓ — отметить оплаченным: расход запишется сам.</p><button class="g" data-a="tab" data-v="money" style="margin-top:10px">Календарь платежей</button></section>`}}
  if(INBOX.length)h+=`<section class="card alert"><div class="row"><span class="sp">Во «Входящих»: ${INBOX.length} — из банка или бота</span><button class="g" data-a="tab" data-v="money">Разобрать</button></div></section>`;
  if(al.length)h+=`<section class="card alert"><h2>Машина: пора обслужить</h2>${al.map(x=>`<div class="row"><span class="sp">${esc(x.it.name)}</span><span class="mute">${esc(x.s.txt)}</span></div>`).join('')}<button class="g" data-a="tab" data-v="car" style="margin-top:10px">Открыть</button></section>`;
  w.days.forEach((d,i)=>{const di=iso(addD(ws,i)),r=w.refl[i]||{},c=counts[i];
@@ -469,6 +470,58 @@ function utilCard(){
  <div class="w"><label>Месяц</label><input type="month" name="m" value="${todayIso().slice(0,7)}" required></div>
  ${UTIL.map((u,i)=>`<div><label>${u}</label><input name="u${i}" inputmode="numeric" placeholder="0"></div>`).join('')}
  <div class="w"><label>Оплата</label><select name="acc">${accOpts('card')}</select></div><button class="w">Записать</button></form></details></section>`}
+// ---------- Календарь платежей и доходы ----------
+let incPay='',restoreData=null,voiceRec=null;
+function monthEvents(m){
+ const t=todayIso(),ev=[];
+ billsState(m).forEach(x=>ev.push({k:'bill',name:x.b.name,amt:+x.b.amt||0,d:x.d,paid:x.paid,a:'billpay',id:x.b.id}));
+ ((docs.loans&&docs.loans.items)||[]).forEach(L=>{const i=loanInfo(L),paid=(L.payments||[]).some(p=>p.d.startsWith(m));if(i.done&&!paid)return;if((L.start||'').slice(0,7)>m)return;ev.push({k:'loan',name:'Кредит: '+L.name,amt:i.pay,d:billDate(m,L.day||1),paid,a:'loanquick',id:L.id})});
+ ((docs.income&&docs.income.items)||[]).forEach(it=>{const got=incFact(it.id,m);ev.push({k:'inc',name:it.name,amt:+it.plan||0,d:billDate(m,it.day||1),paid:got>0,got,id:it.id})});
+ return ev.sort((a,b)=>a.d.localeCompare(b.d)||(a.k==='inc'?-1:1))}
+function incFact(id,m){return rawTx().filter(x=>x.inc===id&&x.d.startsWith(m)).reduce((a,x)=>a+(+x.amt||0),0)}
+function payCal(){
+ const t=todayIso(),ev=monthEvents(month),pays=ev.filter(x=>x.k!=='inc');if(!ev.length)return '';
+ const all=pays.reduce((a,x)=>a+x.amt,0),done=pays.filter(x=>x.paid).reduce((a,x)=>a+x.amt,0),left=all-done;
+ let next='';if(month===t.slice(0,7)){const ni=ev.find(x=>x.k==='inc'&&!x.paid&&x.d>=t);if(ni){const need=pays.filter(x=>!x.paid&&x.d<ni.d).reduce((a,x)=>a+x.amt,0);next=`<p class="mute" style="font-size:14px;margin:8px 0 0">До «${esc(ni.name)}» (${esc(fD(new Date(ni.d+'T00:00')))}) нужно оплатить: <b class="num ${need?'out':'in'}">${need?fmt(need)+' сум':'ничего'}</b></p>`}}
+ const days={};ev.forEach(x=>(days[x.d]=days[x.d]||[]).push(x));
+ const rows=Object.keys(days).sort().map(d=>{const dt=new Date(d+'T00:00'),isT=d===t;
+  return `<div class="pc${isT?' today':''}"><div class="pcd"><b>${dt.getDate()}</b><small>${isT?'сегодня':DS[(dt.getDay()+6)%7]}</small></div><div class="pci">${days[d].map(x=>`<div class="row"><span class="sp${x.paid?' mute':''}">${x.k==='inc'?'↓ ':''}${esc(x.name)}${!x.paid&&x.k!=='inc'&&d<t?' · <span class="out">просрочено</span>':''}</span><b class="num ${x.k==='inc'?'in':x.paid?'mute':'out'}">${x.k==='inc'?'+':''}${fmt(x.k==='inc'&&x.got?x.got:x.amt)}</b>${x.paid?'<span class="paid" aria-label="Готово">✓</span>':x.k==='inc'?`<button class="g ok" data-a="incpay" data-id="${esc(x.id)}" aria-label="Отметить получение: ${esc(x.name)}">↓</button>`:`<button class="g ok" data-a="${x.a}" data-id="${esc(x.id)}" data-m="${month}" aria-label="Отметить оплаченным: ${esc(x.name)}">✓</button>`}</div>`).join('')}</div></div>`}).join('');
+ return `<section class="card"><h2>Календарь платежей</h2><div class="money3"><div><small>Всего</small><b class="num">${fmt(all)}</b></div><div><small>Оплачено</small><b class="num in">${fmt(done)}</b></div><div><small>Осталось</small><b class="num ${left?'out':'in'}">${fmt(left)}</b>${usd(left)}</div></div>${next}<div style="margin-top:10px">${rows}</div></section>`}
+function incomeCard(){
+ const I=(docs.income&&docs.income.items)||[],l=allTx().filter(x=>x.d.startsWith(month)),t=todayIso();
+ const plan=I.reduce((a,x)=>a+(+x.plan||0),0),got=sum(l,'in'),must=monthEvents(month).filter(x=>x.k!=='inc').reduce((a,x)=>a+x.amt,0);
+ const row=it=>{const f=incFact(it.id,month),p=+it.plan||0,open=incPay===it.id;
+  return `<div class="loan"><div class="row"><b class="sp">${esc(it.name)} <span class="mute" style="font-weight:500">· ${esc(SCOPE[it.s]||'Личное')} · ${+it.day||1}-го</span></b><span class="num ${f?'in':''}">${fmt(f)} <span class="mute">из ${fmt(p)}</span></span></div>
+  <div class="meter goal"><i style="width:${p?Math.min(100,f/p*100):0}%"></i></div>
+  <div class="row"><span class="sp mute" style="font-size:13px">${f>=p&&p?'Получено полностью':f?'Ещё ожидается '+fmt(p-f):billDate(month,it.day)<t&&month===t.slice(0,7)?'<span class="out">Ещё не пришло</span>':'Ожидается '+esc(fD(new Date(billDate(month,it.day)+'T00:00')))}</span><button class="${open?'':'g'}" data-a="incpay" data-id="${esc(it.id)}">${open?'Закрыть':'Получено'}</button></div>
+  ${open?`<form class="post" data-f="incpay" data-id="${esc(it.id)}" style="margin-top:8px"><div class="grid2"><div><label>Сумма</label><input name="amt" inputmode="numeric" data-m="1" value="${Math.max(0,p-f)||''}" required></div><div><label>Дата</label><input type="date" name="d" value="${month===t.slice(0,7)?t:billDate(month,it.day)}"></div><div class="w"><label>Куда</label><select name="acc">${accOpts(it.acc||'card')}</select></div></div><div class="btns" style="margin-top:0"><button>Записать доход</button></div></form>`:''}
+  <details><summary>Удалить</summary><button type="button" class="danger" data-a="incdel" data-id="${esc(it.id)}">Удалить источник «${esc(it.name)}»</button></details></div>`};
+ return `<section class="card"><h2>Доходы</h2>${I.length?`<div class="money3"><div><small>План</small><b class="num">${fmt(plan)}</b></div><div><small>Получено</small><b class="num in">${fmt(got)}</b></div><div><small>Обязательные</small><b class="num out">${fmt(must)}</b></div></div>
+ <p class="mute" style="font-size:14px;margin:8px 0 0">После всех платежей останется: по плану <b class="num ${plan-must<0?'out':'in'}">${plan-must<0?'−':''}${fmt(Math.abs(plan-must))}</b> · по факту <b class="num ${got-must<0?'out':'in'}">${got-must<0?'−':''}${fmt(Math.abs(got-must))}</b> сум</p>${I.map(row).join('')}`:'<p class="mute" style="margin-top:0">Добавьте зарплату, ServiceUp, Мебель.AI — с суммой и днём. Приложение покажет план и факт, и сколько останется после кредитов и платежей.</p>'}
+ <details><summary>+ Добавить источник дохода</summary><form class="grid2" data-f="income" style="margin-top:8px">
+ <div class="w"><label>Название</label><input name="name" required placeholder="Например: Зарплата, аванс, ServiceUp"></div>
+ <div><label>Раздел</label><select name="s">${Object.entries(SCOPE).filter(([k])=>k!=='car').map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><div><label>Сумма в месяц</label><input name="plan" inputmode="numeric" data-m="1" required></div>
+ <div><label>День получения</label><input name="day" inputmode="numeric" data-raw="1" placeholder="1–31" required></div><div><label>Куда приходит</label><select name="acc">${accOpts('card')}</select></div>
+ <button class="w">Добавить</button></form></details></section>`}
+function loanRecord(id,a,d,acc){
+ const LS=clone(docs.loans)||{items:[]},L=(LS.items||[]).find(x=>x.id===id);if(!L||!(a>0))return false;
+ const m='m'+d.slice(0,7),pv={loans:clone(docs.loans),[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]},txid=uid();
+ doc.tx.push({id:txid,ts:Date.now(),s:'personal',type:'out',amt:a,cat:'Кредит',acc:acc||L.acc||'card',d,note:L.name});L.paid=(+L.paid||0)+a;L.payments=L.payments||[];L.payments.push({d,amt:a,tx:txid});
+ put('loans',LS);put(m,doc);showUndo('Платёж по кредиту: '+fmt(a)+' сум',pv);return true}
+
+// ---------- Офлайн-режим ----------
+const OQ={};let offToast=0,cacheT=0;
+function lsK(k){return 'daybook:'+k+':'+UID}
+function qSave(){try{localStorage.setItem(lsK('q'),JSON.stringify(OQ))}catch(e){}}
+function qLoad(){try{Object.assign(OQ,JSON.parse(localStorage.getItem(lsK('q'))||'{}'))}catch(e){}}
+function cacheSave(){clearTimeout(cacheT);cacheT=setTimeout(()=>{if(!UID||!loaded)return;const o={};for(const k in docs)if(!k.startsWith('d-'))o[k]=docs[k];try{localStorage.setItem(lsK('c'),JSON.stringify(o))}catch(e){}},800)}
+function updNet(){let e=document.getElementById('net');if(!e){e=document.createElement('div');e.id='net';e.setAttribute('role','status');document.body.appendChild(e)}
+ const n=Object.keys(OQ).length,off=!navigator.onLine;e.hidden=!(off||n);e.textContent=off?(n?`Нет интернета · ${n} изм. отправлю позже`:'Нет интернета · работаю с копией на телефоне'):`Отправляю изменения (${n})…`}
+function syncDoc(id){if(!OQ[id])return;queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const it=OQ[id];if(!it)return;
+ const r=it.del?await SB.from('daybook_docs').delete().eq('id',id):await SB.from('daybook_docs').upsert({user_id:UID,id,data:it.data,updated_at:new Date(it.ts).toISOString()});
+ if(r.error)throw r.error;if(OQ[id]===it){delete OQ[id];qSave()}updNet()}).catch(()=>{updNet();if(Date.now()-offToast>20000){offToast=Date.now();toast('Нет интернета — сохранено на телефоне, отправлю позже')}})}
+function flushQ(){Object.keys(OQ).forEach(syncDoc);updNet()}
+function backupJson(){return JSON.stringify({app:'daybook',v:1,at:new Date().toISOString(),docs},null,1)}
 // ---------- Кредиты ----------
 let loanPay='';
 function annuity(P,ratePct,n){const r=(+ratePct||0)/1200;if(!(P>0&&n>0))return 0;return r?P*r/(1-Math.pow(1+r,-n)):P/n}
@@ -500,7 +553,7 @@ function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
  return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
  ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
- ${billsCard()}${loansCard()}${utilCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
+ ${payCal()}${incomeCard()}${billsCard()}${loansCard()}${utilCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
  ${limitsCard(l)}${goalsCard()}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
  <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
 
@@ -647,7 +700,7 @@ async function dl(k,f){const text=docS[k]||'';if(!text.trim())return;
  const html='<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:14pt;line-height:1.5}p{margin:0 0 6pt}</style></head><body>'+text.split('\n').map(l=>'<p>'+(esc(l)||'&nbsp;')+'</p>').join('')+'</body></html>';
  const name=(docTitle(k).replace(/[\\/:*?"<>|]/g,'').slice(0,50)||'document')+'.doc';
  saveBlob(new Blob(['﻿'+html],{type:'application/msword'}),name)}
-function delDoc(id){delete docs[id];render();queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const {error}=await SB.from('daybook_docs').delete().eq('id',id);if(error)throw error}).catch(()=>toast('Не удалось удалить'))}
+function delDoc(id){delete docs[id];render();OQ[id]={del:1,ts:Date.now()};qSave();cacheSave();syncDoc(id)}
 
 let unlocked=false,pinBuf='',lockMsg='',fails=0,waitUntil=0,forgot=false,secOpen=false,recCode='',lastAct=Date.now(),awayAt=0;
 function locked(){return !!(docs.sec&&docs.sec.hash)&&!unlocked}
@@ -674,7 +727,7 @@ function secCard(){
  else h+=`<p class="mute">Блокировка включена: PIN спрашивается при открытии и после 1 минуты без действий.</p><button data-a="locknow">Заблокировать сейчас</button>
  <details><summary>Сменить PIN</summary><form class="stack2" data-f="pinchg"><input type="password" name="old" inputmode="numeric" placeholder="Текущий PIN" aria-label="Текущий PIN"><input type="password" name="p1" inputmode="numeric" autocomplete="new-password" placeholder="Новый PIN" aria-label="Новый PIN"><input type="password" name="p2" inputmode="numeric" autocomplete="new-password" placeholder="Повторите новый PIN" aria-label="Повторите новый PIN"><button>Сменить</button></form></details>
  <details><summary>Отключить блокировку</summary><form class="stack2" data-f="pinoff"><input type="password" name="old" inputmode="numeric" placeholder="Текущий PIN" aria-label="Текущий PIN"><button class="g">Отключить</button></form></details>`;
- return h+tgCard()+'</section>'}
+ return h+tgCard()+accCard()+'</section>'}
 async function setPin(p1,p2){
  if(!/^\d{4,6}$/.test(p1)){toast('PIN — от 4 до 6 цифр');return false}
  if(p1!==p2){toast('PIN-коды не совпадают');return false}
@@ -799,7 +852,7 @@ document.addEventListener('click',e=>{
  if(A==='secopen'){if(secOpen){secOpen=false;recCode='';render()}else openSec();return}
  if(A==='authmode'){authMode=authMode==='up'?'in':'up';authMsg='';render();return}
  if(A==='forgotpass'){const em=(document.querySelector('[data-f=auth] [name=email]')||{}).value||'';if(!em){toast('Введите email');return}SB.auth.resetPasswordForEmail(em.trim(),{redirectTo:location.origin}).then(({error})=>{authMsg=error?'Не удалось отправить письмо':'Письмо со ссылкой для смены пароля отправлено на '+em;render()});return}
- if(A==='logout'){SB.auth.signOut();return}
+ if(A==='logout'){try{localStorage.removeItem(lsK('c'));localStorage.removeItem(lsK('q'))}catch(e){}for(const k in OQ)delete OQ[k];SB.auth.signOut();return}
  if(A==='tglink'){fn('link').then(r=>{if(r.code){tgLink=r;render()}else toast(r.error==='no_token'?'Бот ещё не настроен':'Ошибка — попробуйте ещё раз')});return}
  if(A==='tgcheck'){fn('status').then(r=>{tgSt=r;if(r.linked){tgLink=null;toast('Telegram подключён')}else toast('Пока не подключён — нажмите Start в боте');render()});return}
  if(A==='tgunlink'){fn('unlink').then(()=>fn('status')).then(r=>{tgSt=r;render()});return}
@@ -819,8 +872,8 @@ document.addEventListener('click',e=>{
  if(A==='stashhide'){stashOpen=false;stashAsk=false;render();return}
  if(A==='hab'){const H=clone(docs.habits)||{items:[],log:{}};H.log=H.log||{};const d=b.dataset.v,l=H.log[d]||[];H.log[d]=l.includes(id)?l.filter(x=>x!==id):[...l,id];put('habits',H);return}
  if(A==='habdel'){const pv={habits:clone(docs.habits)},H=clone(docs.habits)||{items:[]};H.items=(H.items||[]).filter(x=>x.id!==id);put('habits',H);showUndo('Привычка удалена',pv);return}
- if(A==='billpay'){const B=clone(docs.bills)||{items:[],paid:{}},bl=(B.items||[]).find(x=>x.id===id);if(!bl)return;B.paid=B.paid||{};B.paid[month]=[...(B.paid[month]||[]),id];
-  const t0=todayIso(),d=month===t0.slice(0,7)?t0:billDate(month,bl.day),m='m'+d.slice(0,7),pv={bills:clone(docs.bills),[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]};
+ if(A==='billpay'){const bm=b.dataset.m||month,B=clone(docs.bills)||{items:[],paid:{}},bl=(B.items||[]).find(x=>x.id===id);if(!bl)return;B.paid=B.paid||{};if((B.paid[bm]||[]).includes(id))return;B.paid[bm]=[...(B.paid[bm]||[]),id];
+  const t0=todayIso(),d=bm===t0.slice(0,7)?t0:billDate(bm,bl.day),m='m'+d.slice(0,7),pv={bills:clone(docs.bills),[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]};
   doc.tx.push({id:uid(),ts:Date.now(),s:'personal',type:'out',amt:+bl.amt,cat:bl.cat||'Прочее',acc:bl.acc||'card',d,note:bl.name});put('bills',B);put(m,doc);showUndo('Оплачено: '+bl.name,pv);return}
  if(A==='billdel'){const pv={bills:clone(docs.bills)},B=clone(docs.bills)||{items:[]};B.items=(B.items||[]).filter(x=>x.id!==id);put('bills',B);showUndo('Платёж удалён',pv);return}
  if(A==='goaldel'){const pv={goals:clone(docs.goals)},G=clone(docs.goals)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('goals',G);showUndo('Цель удалена',pv);return}
@@ -828,6 +881,18 @@ document.addEventListener('click',e=>{
  if(A==='utilm'){utilMonth=b.dataset.v;render();return}
  if(A==='forceupd'){toast('Обновляю…');Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))):0,window.caches?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0]).finally(()=>location.replace(location.pathname+'?u='+Date.now()));return}
  if(A==='cur'){const x=b.parentNode.previousElementSibling;if(!x)return;const k=curKey(x),u=CURS[k]!=='usd';CURS[k]=u?'usd':'uzs';if(u&&!RATE)toast('Курс $ загружается…');x.inputMode=u?'decimal':'numeric';b.classList.toggle('on',u);b.textContent=(u?'$':'сум')+' ⇄';b.setAttribute('aria-label','Валюта суммы: '+(u?'доллары':'сумы')+', нажмите чтобы сменить');curHint(x);x.focus();return}
+ if(A==='loanquick'){const L=((docs.loans&&docs.loans.items)||[]).find(x=>x.id===id);if(!L)return;const bm=b.dataset.m||todayIso().slice(0,7);if((L.payments||[]).some(p=>p.d.startsWith(bm)))return;const t0=todayIso();loanRecord(id,loanInfo(L).pay,bm===t0.slice(0,7)?t0:billDate(bm,L.day||1),L.acc);return}
+ if(A==='incpay'){incPay=incPay===id?'':id;if(tab!=='money'){tab='money';render();scrollTo(0,0)}else render();return}
+ if(A==='incdel'){const pv={income:clone(docs.income)},I=clone(docs.income)||{items:[]};I.items=(I.items||[]).filter(x=>x.id!==id);put('income',I);showUndo('Источник удалён',pv);return}
+ if(A==='voice'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Голосовой ввод не поддерживается этим браузером');return}if(voiceRec){voiceRec.stop();return}
+  const inp=document.getElementById('qadd');if(!inp)return;const r=new SR(),base=inp.value.trim()?inp.value.trim()+' ':'';voiceRec=r;r.lang='ru-RU';r.interimResults=true;r.maxAlternatives=1;b.classList.add('on');b.setAttribute('aria-label','Остановить запись');toast('Говорите…');
+  r.onresult=e=>{let x='';for(const res of e.results)x+=res[0].transcript;inp.value=base+x;inp.dispatchEvent(new Event('input',{bubbles:true}))};
+  r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Разрешите доступ к микрофону для сайта':e.error==='no-speech'?'Ничего не услышал — попробуйте ещё раз':'Голосовой ввод не сработал: '+e.error);
+  r.onend=()=>{voiceRec=null;const bb=document.querySelector('[data-a=voice]');if(bb){bb.classList.remove('on');bb.setAttribute('aria-label','Надиктовать задачу')}inp.focus()};try{r.start()}catch(e){voiceRec=null;toast('Не удалось включить микрофон')}return}
+ if(A==='tgbackup'){fn('backup').then(r=>toast(r.ok?'Копия отправлена в Telegram':r.error==='not_linked'?'Сначала подключите Telegram':'Не удалось — проверьте интернет'));return}
+ if(A==='dlbackup'){saveBlob(new Blob([backupJson()],{type:'application/json'}),'daybook-'+todayIso()+'.json');toast('Файл копии сохранён');return}
+ if(A==='restorego'){if(!restoreData)return;const ids=Object.keys(restoreData);ids.forEach(k=>{docs[k]=restoreData[k];OQ[k]={data:restoreData[k],ts:Date.now()}});qSave();cacheSave();flushQ();restoreData=null;render();toast('Восстановлено записей: '+ids.length);return}
+ if(A==='restorecancel'){restoreData=null;render();return}
  if(A==='loanpay'){loanPay=loanPay===id?'':id;render();return}
  if(A==='loandel'){const pv={loans:clone(docs.loans)},LS=clone(docs.loans)||{items:[]};LS.items=(LS.items||[]).filter(x=>x.id!==id);put('loans',LS);showUndo('Кредит удалён',pv);return}
  if(A==='tact'){const k=b.dataset.d+':'+id;if(actKey===k)actKey='';else{actKey=k;actMode='menu'}render();return}
@@ -901,10 +966,11 @@ document.addEventListener('submit',e=>{
   if(!tot){toast('Введите хотя бы одну сумму');return}put(key,doc);utilMonth=m;toast('Записано: '+fmt(tot)+' сум');return}
  if(F==='loan'){const nm=v('name'),amount=n(v('amount')),term=parseInt(v('term'))||0,day=Math.min(31,Math.max(1,parseInt(v('day'))||1));if(!nm||!(amount>0)||!term){toast('Укажите название, сумму и срок');return}
   const LS=clone(docs.loans)||{items:[]};LS.items=LS.items||[];const L={id:uid(),name:nm,bank:v('bank'),amount,rate:n(v('rate'))||0,term,pay:n(v('pay'))||0,day,paid:n(v('paid'))||0,acc:v('acc')||'card',start:todayIso(),payments:[]};if(!L.pay)L.pay=Math.round(annuity(amount,L.rate,term));LS.items.push(L);put('loans',LS);toast('Кредит добавлен · платёж '+fmt(L.pay)+' сум');return}
- if(F==='loanpay'){const LS=clone(docs.loans)||{items:[]},L=(LS.items||[]).find(x=>x.id===f.dataset.id),a=n(v('amt'));if(!L||!(a>0)){toast('Введите сумму');return}
-  const d=v('d')||todayIso(),m='m'+d.slice(0,7),pv={loans:clone(docs.loans),[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]},txid=uid();
-  doc.tx.push({id:txid,ts:Date.now(),s:'personal',type:'out',amt:a,cat:'Кредит',acc:v('acc')||'card',d,note:L.name});L.paid=(+L.paid||0)+a;L.payments=L.payments||[];L.payments.push({d,amt:a,tx:txid});loanPay='';
-  put('loans',LS);put(m,doc);showUndo('Платёж по кредиту: '+fmt(a)+' сум',pv);return}
+ if(F==='loanpay'){const a=n(v('amt'));if(!(a>0)){toast('Введите сумму');return}loanPay='';loanRecord(f.dataset.id,a,v('d')||todayIso(),v('acc'));return}
+ if(F==='income'){const nm=v('name'),plan=n(v('plan')),day=Math.min(31,Math.max(1,parseInt(v('day'))||1));if(!nm||!(plan>0)){toast('Укажите название и сумму');return}
+  const I=clone(docs.income)||{items:[]};I.items=I.items||[];const sc=v('s')||'personal';I.items.push({id:uid(),name:nm,s:sc,cat:sc==='personal'?'Зарплата':'Оплата клиента',plan,day,acc:v('acc')||'card'});put('income',I);toast('Источник дохода добавлен');return}
+ if(F==='incpay'){const it=((docs.income&&docs.income.items)||[]).find(x=>x.id===f.dataset.id),a=n(v('amt'));if(!it||!(a>0)){toast('Введите сумму');return}
+  const d=v('d')||todayIso(),m='m'+d.slice(0,7),pv={[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:it.s||'personal',type:'in',amt:a,cat:it.cat||'Зарплата',acc:v('acc')||it.acc||'card',d,note:it.name,inc:it.id});incPay='';put(m,doc);showUndo('Доход: '+fmt(a)+' сум',pv);return}
  if(F==='qtask'){const p=parseTask(v('t'));if(!p.t){toast('Напишите текст задачи');return}const tmv=p.tm||v('tm'),task={id:uid(),t:p.t,done:false,pr:p.pr,rep:p.rep,tm:tmv};f.elements.tm.value='';f.elements.t.value='';const dt=p.date||addD(ws,+v('d')||0);addTaskAt(dt,task);toast('Задача добавлена: '+fD(dt)+(tmv?' в '+tmv:'')+(p.pr?' · '+PRN[p.pr].toLowerCase():'')+(p.rep?' · '+REPN[p.rep]:''));return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
@@ -939,9 +1005,10 @@ function fmtInput(t,keepCaret){if(!t||t.tagName!=='INPUT'||t.type==='password'||
  const f=int.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+dec;if(f===raw)return;t.value=f;
  if(keepCaret){let c=0,i=0;while(i<f.length&&c<before){if(/[\d,]/.test(f[i]))c++;i++}try{t.setSelectionRange(i,i)}catch(e){}}}
 document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.dataset&&e.target.dataset.m)curHint(e.target)},true);
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать: «завтра», «в пятницу», «5.12», «15:00», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
+ if(t.id==='restorefile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o||o.app!=='daybook'||typeof o.docs!=='object')throw 0;restoreData=o.docs;render()}catch(e){toast('Это не файл копии Daybook')}t.value='';return}
  if(t.id!=='dfile'||!t.files[0])return;const f=t.files[0];
  Object.assign(docS,{fileName:f.name,curId:null,title:f.name.replace(/\.[^.]+$/,'')});
  try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){toast('Читаю PDF…');const r=await readPdf(f);if(r.text){docS.text=r.text;docS.fileName+=` (${r.pages} стр.)`}else{toast('Это скан без текстового слоя — текст из него достать нельзя');docS.fileName=''}}
@@ -953,7 +1020,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='22 · 29.11';
+const APPV='23 · 29.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -964,9 +1031,10 @@ async function fn(a,body){
  try{const r=await fetch(SUPA_URL+'/functions/v1/daybook?a='+a,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:ANON},body:JSON.stringify(body||{})});return await r.json()}
  catch(e){return{error:'network'}}}
 async function loadAll(){
- const [d,ib]=await Promise.all([SB.from('daybook_docs').select('id,data'),SB.from('daybook_inbox').select('*').order('created_at',{ascending:false})]);
- if(d.error){toast('Нет связи с базой — проверьте интернет');return}
- const n={};(d.data||[]).forEach(r=>{n[r.id]=r.data});docs=n;INBOX=ib.data||[];loaded=true;refresh();if(!RATE)fn('rate').then(r=>{if(r&&r.rate){RATE=+r.rate;refresh()}})}
+ if(!loaded){qLoad();try{const c=JSON.parse(localStorage.getItem(lsK('c'))||'null');if(c){for(const k in OQ){if(OQ[k].del)delete c[k];else c[k]=OQ[k].data}docs=c;loaded=true;refresh()}}catch(e){}}
+ let d,ib;try{[d,ib]=await Promise.all([SB.from('daybook_docs').select('id,data'),SB.from('daybook_inbox').select('*').order('created_at',{ascending:false})])}catch(e){d={error:e}}
+ updNet();if(d.error){if(!loaded)toast('Нет связи с базой — проверьте интернет');if(!RATE){RATE=+localStorage.getItem('daybook:rate')||null}return}
+ const n={};(d.data||[]).forEach(r=>{n[r.id]=r.data});for(const k in OQ){if(OQ[k].del)delete n[k];else n[k]=OQ[k].data}docs=n;INBOX=(ib&&ib.data)||[];loaded=true;cacheSave();refresh();flushQ();if(!RATE)fn('rate').then(r=>{if(r&&r.rate){RATE=+r.rate;try{localStorage.setItem('daybook:rate',RATE)}catch(e){}refresh()}else if(!RATE){RATE=+localStorage.getItem('daybook:rate')||null;if(RATE)refresh()}})}
 function subscribe(){
  if(chan)SB.removeChannel(chan);
  chan=SB.channel('daybook-'+UID)
@@ -985,12 +1053,14 @@ function authView(){
  ${up?'':'<button type="button" class="ic" style="width:100%;font-size:15px;color:var(--acc)" data-a="forgotpass">Забыли пароль?</button>'}
  ${authMsg?`<p class="mute" role="status">${esc(authMsg)}</p>`:''}</form></div>`}
 function openSec(){secOpen=true;tgSt=null;tgLink=null;render();scrollTo(0,0);fn('status').then(r=>{tgSt=r;if(secOpen)render()})}
+function accCard(){let h=`<h2 style="margin-top:22px">Резервная копия</h2><p class="mute">Все данные одним файлом. Копия также приходит в Telegram 1-го числа каждого месяца.</p><div class="btns"><button class="g" data-a="dlbackup">Скачать копию</button><label class="btn g" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Восстановить из файла<input type="file" id="restorefile" accept=".json,application/json" hidden></label></div>${restoreData?`<div class="card alert" style="margin:10px 0 0"><b>Восстановить ${Object.keys(restoreData).length} записей из файла?</b><p class="mute" style="margin:6px 0">Совпадающие записи заменятся данными из копии, остальные не изменятся.</p><div class="btns" style="margin-top:0"><button data-a="restorego">Восстановить</button><button class="g" data-a="restorecancel">Отмена</button></div></div>`:''}`;
+ return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:6px">Версия приложения: ${APPV} · ${esc(location.host)}</p><button class="g" data-a="forceupd">Обновить приложение</button>`}
 function tgCard(){
  let h=`<h2 style="margin-top:22px">Telegram-бот</h2>`;
  if(!tgSt)return h+'<p class="mute">Загрузка…</p>';
  if(tgSt.error)return h+'<p class="mute">Не удалось проверить — нет связи.</p>';
  if(!tgSt.token)return h+'<p class="mute">Бот ещё не настроен: нужно добавить токен бота в Supabase (см. инструкцию).</p>';
- if(tgSt.linked)h+=`<p class="mute">Подключён${tgSt.bot?': @'+esc(tgSt.bot):''}. Бот присылает коды сброса PIN, напоминания о ТО, долгах и лимитах (каждый день в 9:00), а 1-го числа — итоги месяца. Боту можно писать расходы: «такси 25000», команды /report и /month.</p><div class="btns"><button data-a="sendrep">Прислать итоги прошлого месяца</button><button class="g" data-a="tgunlink">Отключить</button></div>`;
+ if(tgSt.linked)h+=`<p class="mute">Подключён${tgSt.bot?': @'+esc(tgSt.bot):''}. Каждое утро в 6:45 — сводка дня: задачи, платежи, машина. Напоминания о задачах, кредитах, ТО, долгах и лимитах; по воскресеньям бот спрашивает пробег — ответьте числом. 1-го числа — итоги месяца и резервная копия. Боту можно писать расходы: «такси 25000», «пробег 85400», команды /today, /report, /month.</p><div class="btns"><button data-a="sendrep">Прислать итоги прошлого месяца</button><button class="g" data-a="tgbackup">Копия в Telegram</button><button class="g" data-a="tgunlink">Отключить</button></div>`;
  else if(tgLink)h+=`<p class="mute">Откройте бота и нажмите «Start». Ссылка действует 15 минут.</p><div class="btns"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://t.me/${encodeURIComponent(tgLink.bot)}?start=${encodeURIComponent(tgLink.code)}" target="_blank" rel="noopener">Открыть @${esc(tgLink.bot)}</a><button class="g" data-a="tgcheck">Я нажал Start</button></div>`;
  else h+=`<p class="mute">Нужен для сброса PIN и быстрой записи расходов сообщением.</p><button data-a="tglink">Подключить Telegram</button>`;
  h+=`<h2 style="margin-top:22px">Уведомления SQB</h2><p class="mute">Уведомления SQB Mobile с телефона можно автоматически пересылать сюда — они попадут во «Входящие» в разделе Деньги.</p>`;
@@ -1002,7 +1072,8 @@ function tgCard(){
  <li>Сохраните макрос и разрешите MacroDroid доступ к уведомлениям.</li></ol>
  <p class="mute" style="margin:0">Адрес секретный: не показывайте его никому. Если засветился — нажмите «Новый адрес».</p></details>`;
  else h+=`<button class="g" data-a="pushkey">Создать адрес</button>`;
- return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:6px">Версия приложения: ${APPV} · ${esc(location.host)}</p><button class="g" data-a="forceupd">Обновить приложение</button>`}
+ return h}
+
 function inboxCard(){
  if(!INBOX.length)return '';
  return `<section class="card alert"><h2>Входящие (${INBOX.length})</h2><p class="mute" style="margin-top:0">Из уведомлений банка и сообщений боту. Проверьте и запишите.</p>${INBOX.map(x=>`<div class="svc" data-in="${esc(x.id)}">
@@ -1022,6 +1093,7 @@ else{
    if(UID)setTimeout(()=>{loadAll();subscribe()},0);else{if(chan){SB.removeChannel(chan);chan=null}}}
   setTimeout(render,0)});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&UID)loadAll()});
+ addEventListener('online',()=>{updNet();if(UID){flushQ();loadAll()}});addEventListener('offline',updNet);
  if('serviceWorker' in navigator){
   let reg=null,rl=false,want=false;
   const doReload=()=>{if(rl)return;if(editing()){want=true;return}rl=true;location.reload()};
