@@ -237,6 +237,26 @@ async function dailyFor(user_id: string, chat_id: number) {
     if (bl.length) msgs.push("💳 Регулярные платежи\n" + bl.join("\n"));
   }
 
+  // Кредиты: накануне и в день платежа
+  const LN = docs.loans?.items ?? [];
+  const lnl: string[] = [];
+  for (const L of LN) {
+    const pay = +L.pay || 0;
+    const total = +L.term && pay ? pay * +L.term : +L.amount || 0;
+    if ((+L.paid || 0) >= total) continue;
+    if ((L.payments ?? []).some((p: any) => String(p.d).startsWith(month))) continue;
+    const [yy, mm] = month.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const d = `${month}-${String(Math.min(+L.day || 1, lastDay)).padStart(2, "0")}`;
+    const diff = Math.round((new Date(d + "T00:00:00Z").getTime() - new Date(today + "T00:00:00Z").getTime()) / 864e5);
+    if (diff !== 0 && diff !== 1) continue;
+    const key = `loan:${month}:${L.id}:${diff}`;
+    if (notify[key]) continue;
+    notify[key] = today;
+    lnl.push(`• ${diff === 0 ? "Сегодня" : "Завтра"}: ${L.name}${L.bank ? ` (${L.bank})` : ""} — ${fmt(pay)} сум`);
+  }
+  if (lnl.length) msgs.push("🏦 Платёж по кредиту\n" + lnl.join("\n"));
+
   // Документы машины: за 30, 7, 1 день, в день окончания и после
   const CD = docs.cardocs?.items ?? [];
   const cl: string[] = [];
