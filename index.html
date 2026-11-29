@@ -108,6 +108,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .rule-bar i{display:block;height:100%;width:0;background:#c9a96e;animation:rb 5s linear forwards}
 @keyframes rb{to{width:100%}}
 .rule button{background:transparent;color:#eef0f4;border:1px solid #ffffff38;min-height:46px;padding:0 20px;border-radius:23px;font-size:15px}
+.qadd select{flex:1}.qadd button{flex:none}
 @media(prefers-reduced-motion:reduce){.rule-bar i{animation:none;width:100%}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -219,12 +220,15 @@ function vWeek(){
  let h=`<h1>Неделя</h1><div class="nav"><button class="g" data-a="wk" data-v="-1" aria-label="Прошлая неделя">‹</button><b>${fD(ws)} – ${fD(we)}</b><button class="g" data-a="wk" data-v="1" aria-label="Следующая неделя">›</button></div>
  <section class="card"><div class="hero">${ring(all?done/all:0,104,11)}<div><b style="font-size:20px">${done} из ${all}</b><div class="mute">задач выполнено</div>
  <div class="bars" style="margin-top:10px">${counts.map((c,i)=>`<div><i class="${c[0]?'':'e'}" style="height:${c[0]/mx*70}%"></i>${DS[i]}</div>`).join('')}</div></div></div>${sum3(wtx)}</section>`;
+ {const ti=Math.round((new Date(t+'T00:00')-ws)/864e5),di=ti>=0&&ti<7?ti:0;
+ h+=`<section class="card qadd"><h2>Новая задача</h2><form class="stack2" data-f="qtask"><input id="qadd" name="t" placeholder="Что нужно сделать?" autocomplete="off" enterkeyhint="done" aria-label="Текст задачи">
+ <div class="add" style="margin:0"><select name="d" aria-label="День">${DAYS.map((n,i)=>`<option value="${i}"${i===di?' selected':''}>${i===ti?'Сегодня':i===ti+1?'Завтра':n} · ${fD(addD(ws,i))}</option>`).join('')}</select><button type="submit">Добавить</button></div></form></section>`}
  if(INBOX.length)h+=`<section class="card alert"><div class="row"><span class="sp">Во «Входящих»: ${INBOX.length} — из банка или бота</span><button class="g" data-a="tab" data-v="money">Разобрать</button></div></section>`;
  if(al.length)h+=`<section class="card alert"><h2>Машина: пора обслужить</h2>${al.map(x=>`<div class="row"><span class="sp">${esc(x.it.name)}</span><span class="mute">${esc(x.s.txt)}</span></div>`).join('')}<button class="g" data-a="tab" data-v="car" style="margin-top:10px">Открыть</button></section>`;
  w.days.forEach((d,i)=>{const di=iso(addD(ws,i)),r=w.refl[i]||{},c=counts[i];
   h+=`<section class="card day${di===t?' today':''}"><div class="hd">${ring(c[1]?c[0]/c[1]:0,52,6)}<div><b>${DAYS[i]}</b><span class="mute">${fD(addD(ws,i))} · ${c[0]}/${c[1]}</span></div></div>
   ${d.map(x=>`<div class="task${x.done?' done':''}"><label><input type="checkbox" data-a="tg" data-d="${i}" data-id="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.t)}</span></label>${x.done?'':`<button class="ic" data-a="mv" data-d="${i}" data-id="${esc(x.id)}" aria-label="Перенести на завтра" title="На завтра">→</button>`}<button class="ic" data-a="del" data-d="${i}" data-id="${esc(x.id)}" aria-label="Удалить">×</button></div>`).join('')}
-  <form class="add" data-f="task" data-d="${i}"><input id="add-${i}" name="t" placeholder="Новая задача" aria-label="Новая задача на ${DAYS[i]}" autocomplete="off"><button aria-label="Добавить">+</button></form>
+  <form class="add" data-f="task" data-d="${i}"><input id="add-${i}" enterkeyhint="done" name="t" placeholder="Новая задача" aria-label="Новая задача на ${DAYS[i]}" autocomplete="off"><button aria-label="Добавить">+</button></form>
   <details${r.n||r.b||r.g?'':''}><summary>Итог дня${r.n||r.b||r.g?' ✓':''}</summary><div class="refl">
   <label for="r${i}n">Заметки</label><textarea id="r${i}n" data-r="${i}" data-k="n">${esc(r.n)}</textarea>
   <label for="r${i}b">Что можно сделать лучше?</label><textarea id="r${i}b" data-r="${i}" data-k="b">${esc(r.b)}</textarea>
@@ -629,6 +633,7 @@ document.addEventListener('submit',e=>{
   return}
  if(F==='newpass'){SB.auth.updateUser({password:f.elements.pass.value}).then(({error})=>{if(error){toast('Не удалось: '+error.message);return}recovery=false;toast('Пароль изменён');render()});return}
  if(F==='tgverify'){fn('verify',{code:v('code')}).then(r=>{if(r.ok){delete docs.sec;forgot=false;unlocked=true;toast('PIN сброшен — установите новый');openSec()}else toast(({wrong:'Неверный код',expired:'Код устарел — запросите новый',tries:'Слишком много попыток — запросите новый код'})[r.error]||'Ошибка — попробуйте ещё раз')});return}
+ if(F==='qtask'){const t=v('t');if(!t){toast('Напишите текст задачи');return}const i=+v('d')||0,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});f.elements.t.value='';put(wid(ws),w);toast('Задача добавлена: '+DAYS[i].toLowerCase());return}
  if(F==='task'){const t=v('t');if(!t)return;const i=+f.dataset.d,w=getWeek(ws);w.days[i].push({id:uid(),t,done:false});put(wid(ws),w);return}
  if(F==='ptask'){const t=v('t');if(!t)return;const p=getProj(proj);p.tasks.push({id:uid(),t,done:false});put('p-'+proj,p);return}
  if(F==='tx'){let amt=n(v('amt'));if(!(amt>0)){toast('Введите сумму');return}let note=v('note');if(v('cur')==='usd'){if(!RATE){toast('Курс $ ещё не загрузился');return}note=(note?note+' · ':'')+'$'+amt;amt=Math.round(amt*RATE)}const d=v('d')||todayIso(),m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};
