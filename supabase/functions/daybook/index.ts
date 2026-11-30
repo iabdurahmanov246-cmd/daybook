@@ -169,7 +169,6 @@ function report(docs: Record<string, any>, month: string) {
   return lines.join("\n");
 }
 
-// Ежедневные проверки: ТО, долги, лимиты, отчёт 1-го числа
 
 const DOW = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
 const RMON = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
@@ -186,7 +185,7 @@ function unpaid(docs: Record<string, any>, month: string) {
   const out: { name: string; amt: number; d: string }[] = [];
   const B = docs.bills;
   const paid: string[] = B?.paid?.[month] ?? [];
-  for (const b of B?.items ?? []) if (!paid.includes(b.id)) out.push({ name: b.name, amt: +b.amt || 0, d: dueDate(month, b.day) });
+  for (const b of B?.items ?? []) if (!paid.includes(b.id) && !(b.start && b.start > month)) out.push({ name: b.name, amt: +b.amt || 0, d: dueDate(month, b.day) });
   for (const L of docs.loans?.items ?? []) {
     const pay = +L.pay || 0;
     const total = +L.term && pay ? pay * +L.term : +L.amount || 0;
@@ -217,8 +216,8 @@ function morningText(docs: Record<string, any>, today: string) {
   let late = 0;
   for (let i = 0; i < dow; i++) late += (week?.days?.[i] ?? []).filter((t: any) => !t.done).length;
   if (late) lines.push(`⏳ Не сделано с прошлых дней недели: ${late}`);
-  const H = docs.habits?.items ?? [];
-  if (H.length) lines.push(`🔁 Привычки: ${H.map((h: any) => h.name).join(", ")}`);
+  const H = (docs.habits?.items ?? []).filter((h: any) => !h.days?.length || h.days.includes(dow));
+  if (H.length) lines.push(`🔁 Привычки на сегодня: ${H.map((h: any) => h.name).join(", ")}`);
 
   const lim = new Date(dt.getTime() + 3 * 864e5).toISOString().slice(0, 10);
   const pays = unpaid(docs, month).filter((x) => x.d <= lim);
@@ -342,7 +341,7 @@ async function dailyFor(user_id: string, chat_id: number) {
     const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
     const bl: string[] = [];
     for (const b of B.items) {
-      if (paid.includes(b.id)) continue;
+      if (paid.includes(b.id) || (b.start && b.start > month)) continue;
       const d = `${month}-${String(Math.min(+b.day || 1, lastDay)).padStart(2, "0")}`;
       const diff = Math.round((new Date(d + "T00:00:00Z").getTime() - new Date(today + "T00:00:00Z").getTime()) / 864e5);
       if (diff !== 0 && diff !== 1) continue;
@@ -362,6 +361,7 @@ async function dailyFor(user_id: string, chat_id: number) {
     const total = +L.term && pay ? pay * +L.term : +L.amount || 0;
     if ((+L.paid || 0) >= total) continue;
     if ((L.payments ?? []).some((p: any) => String(p.d).startsWith(month))) continue;
+    if (String(L.start ?? "").slice(0, 7) > month) continue;
     const [yy, mm] = month.split("-").map(Number);
     const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
     const d = `${month}-${String(Math.min(+L.day || 1, lastDay)).padStart(2, "0")}`;

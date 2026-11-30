@@ -21,7 +21,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 main{max-width:760px;margin:0 auto;padding:16px 14px 24px}
 h1{font-size:28px;line-height:1.1;margin:4px 0 14px;font-weight:800;letter-spacing:-.02em}
 h2{font-size:18px;margin:0 0 10px;font-weight:700}
@@ -102,10 +102,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .rule-mid{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:640px;width:100%;margin:0 auto}
 .rule-q{font:800 110px/0.6 Georgia,serif;color:#c9a96e;opacity:.9;height:44px}
 .rule-t{font-size:clamp(34px,9.5vw,58px);line-height:1.12;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.rule-a{margin:18px 0 0;font-size:clamp(17px,4.6vw,22px);color:#c9a96e;font-weight:600}.rule-t{font-size:clamp(28px,8vw,52px)!important}
 .rule-line{width:56px;height:3px;background:#c9a96e;border-radius:2px;margin:26px 0 0}
 .rule-bot{max-width:640px;width:100%;margin:0 auto;display:flex;align-items:center;gap:16px}
 .rule-bar{flex:1;height:3px;background:#ffffff1f;border-radius:2px;overflow:hidden}
-.rule-bar i{display:block;height:100%;width:0;background:#c9a96e;animation:rb 5s linear forwards}
+.rule-bar i{display:block;height:100%;width:0;background:#c9a96e;animation:rb 7s linear forwards}
 @keyframes rb{to{width:100%}}
 .rule button{background:transparent;color:#eef0f4;border:1px solid #ffffff38;min-height:46px;padding:0 20px;border-radius:23px;font-size:15px}
 .qadd select{flex:1}.ttm{display:inline-block;margin-right:6px;color:var(--acc);font-variant-numeric:tabular-nums}.qadd button{flex:none}
@@ -127,7 +128,8 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .trep{display:block;font-size:12px;color:var(--acc);margin-top:2px}.task.done .trep{text-decoration:none}
 .qhint{font-size:13px;color:var(--mute);min-height:18px;margin-top:-4px}
 .hab{padding:8px 0;border-top:1px solid var(--line)}.hdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:6px}
-.hbd{min-height:40px;padding:0;border-radius:10px;background:var(--bg);color:var(--mute);font-size:13px;border:1px solid var(--line)}.hbd.on{background:var(--in);color:#fff;border-color:var(--in)}.hbd.now{border:2px solid var(--acc)}.hbd:disabled{opacity:.35}
+input,textarea,select,.doctext,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.hbd{min-height:40px;padding:0;border-radius:10px;background:var(--bg);color:var(--mute);font-size:13px;border:1px solid var(--line)}.hbd.on{background:var(--in);color:#fff;border-color:var(--in)}.hbd.now{border:2px solid var(--acc)}.hbd:disabled{opacity:.35}.hbd.off{display:flex;align-items:center;justify-content:center;opacity:.35;border-style:dashed}.hbd.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hpick{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0}.hpick input{position:absolute;opacity:0;width:0;height:0;min-height:0}.hpick:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}.hpick:has(input:focus-visible){outline:2px solid var(--acc)}
 .streak{font-size:13px;color:var(--in);font-weight:700}
 .paid{color:var(--in);font-weight:800;width:44px;text-align:center}.meter.goal i{background:var(--acc)}
 .free{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.free div{background:var(--accs);border-radius:12px;padding:10px}.free small{display:block;color:var(--mute);font-size:13px}.free b{font-size:clamp(16px,4.6vw,20px);color:var(--acc)}.free.neg b{color:var(--out)}
@@ -266,18 +268,24 @@ function addTaskAt(date,task){const w0=monday(date),i=(date.getDay()+6)%7,w=getW
 function nextRep(dateIso,rep){const d=new Date(dateIso+'T00:00');if(rep==='d')return addD(d,1);if(rep==='w')return addD(d,7);const n=new Date(d);n.setMonth(n.getMonth()+1);return n}
 
 // ---------- Привычки (как в TickTick) ----------
-function habitStreak(id,log){let n=0,d=new Date(todayIso()+'T00:00');if(!(log[iso(d)]||[]).includes(id))d=addD(d,-1);while((log[iso(d)]||[]).includes(id)){n++;d=addD(d,-1)}return n}
+const habOn=(h,d)=>!h.days||!h.days.length||h.days.includes((d.getDay()+6)%7);
+function habitStreak(id,log){const h=((docs.habits&&docs.habits.items)||[]).find(x=>x.id===id)||{};let n=0,d=new Date(todayIso()+'T00:00'),guard=0;
+ const done=x=>(log[iso(x)]||[]).includes(id);if(!done(d))d=addD(d,-1);
+ while(guard++<400){if(!habOn(h,d)){d=addD(d,-1);continue}if(!done(d))break;n++;d=addD(d,-1)}return n}
+function habDaysTxt(h){const ds=h.days&&h.days.length&&h.days.length<7?h.days.slice().sort():null;return ds?ds.map(i=>DS[i]).join(', '):'каждый день'}
 function habitsCard(){
  const H=docs.habits||{},items=H.items||[],log=H.log||{},t=todayIso();
- const rows=items.map(h=>{const st=habitStreak(h.id,log);return `<div class="hab"><div class="row" style="gap:6px"><b class="sp" style="font-weight:600">${esc(h.name)}</b>${st?`<span class="streak">серия ${st} дн.</span>`:''}</div>
- <div class="hdays">${[0,1,2,3,4,5,6].map(i=>{const d=iso(addD(ws,i)),on=(log[d]||[]).includes(h.id),fut=d>t;return `<button class="hbd${on?' on':''}${d===t?' now':''}" data-a="hab" data-id="${esc(h.id)}" data-v="${d}"${fut?' disabled':''} aria-label="${esc(h.name)}, ${DS[i]}${on?' — выполнено':''}">${DS[i]}</button>`}).join('')}</div></div>`}).join('');
+ const rows=items.map(h=>{const st=habitStreak(h.id,log);return `<div class="hab"><div class="row" style="gap:6px"><b class="sp" style="font-weight:600">${esc(h.name)}<small class="mute" style="display:block;font-weight:500;font-size:12.5px">${esc(habDaysTxt(h))}</small></b>${st?`<span class="streak">серия ${st}</span>`:''}</div>
+ <div class="hdays">${[0,1,2,3,4,5,6].map(i=>{const d=iso(addD(ws,i)),on=(log[d]||[]).includes(h.id),fut=d>t,sch=habOn(h,addD(ws,i));return sch?`<button class="hbd${on?' on':''}${d===t?' now':''}" data-a="hab" data-id="${esc(h.id)}" data-v="${d}"${fut?' disabled':''} aria-label="${esc(h.name)}, ${DS[i]}${on?' — выполнено':''}">${DS[i]}</button>`:`<span class="hbd off" aria-label="${DS[i]} — выходной">·</span>`}).join('')}</div></div>`}).join('');
  return `<section class="card"><h2>Привычки</h2>${rows||'<p class="mute" style="margin-top:0">Отмечайте каждый день то, что хотите делать регулярно: спорт, чтение, вода. Приложение считает серию дней подряд.</p>'}
- <details><summary>${items.length?'Настроить привычки':'+ Добавить привычку'}</summary><form class="add" data-f="habit" style="margin-top:8px"><input name="name" placeholder="Например: 20 минут спорта" autocomplete="off" aria-label="Привычка"><button>+</button></form>
- ${items.map(h=>`<div class="tx"><div class="t">${esc(h.name)}</div><button class="ic" data-a="habdel" data-id="${esc(h.id)}" aria-label="Удалить привычку">×</button></div>`).join('')}</details></section>`}
+ <details><summary>${items.length?'Настроить привычки':'+ Добавить привычку'}</summary><form data-f="habit" style="margin-top:8px"><div class="add" style="margin:0"><input name="name" placeholder="Например: 20 минут спорта" autocomplete="off" aria-label="Привычка"><button>+</button></div>
+ <label style="margin-top:8px">По каким дням</label><div class="hdays" role="group" aria-label="Дни недели">${DS.map((x,i)=>`<label class="hbd hpick"><input type="checkbox" name="d${i}" checked><span>${x}</span></label>`).join('')}</div></form>
+ ${items.map(h=>`<div class="hab" style="padding:10px 0;border-top:1px solid var(--line)"><div class="row"><b class="sp" style="font-weight:600">${esc(h.name)}</b><button class="ic" data-a="habdel" data-id="${esc(h.id)}" aria-label="Удалить привычку">×</button></div><div class="hdays" role="group" aria-label="Дни для привычки ${esc(h.name)}">${DS.map((x,i)=>{const on=!h.days||!h.days.length||h.days.includes(i);return `<button class="hbd${on?' sel':''}" data-a="habday" data-id="${esc(h.id)}" data-v="${i}" aria-pressed="${on}">${x}</button>`}).join('')}</div></div>`).join('')}</details></section>`}
 
 // ---------- Регулярные платежи (как в PocketGuard) ----------
+function mName(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')}
 function billDate(m,day){const [y,mo]=m.split('-').map(Number);const last=new Date(y,mo,0).getDate();return m+'-'+String(Math.min(+day||1,last)).padStart(2,'0')}
-function billsState(m){const B=docs.bills||{},paid=(B.paid&&B.paid[m])||[];return (B.items||[]).map(b=>({b,d:billDate(m,b.day),paid:paid.includes(b.id)})).sort((x,y)=>x.d.localeCompare(y.d))}
+function billsState(m){const B=docs.bills||{},paid=(B.paid&&B.paid[m])||[];return (B.items||[]).filter(b=>!b.start||b.start<=m).map(b=>({b,d:billDate(m,b.day),paid:paid.includes(b.id)})).sort((x,y)=>x.d.localeCompare(y.d))}
 function billsCard(){
  const t=todayIso(),list=billsState(month),left=list.filter(x=>!x.paid).reduce((a,x)=>a+(+x.b.amt||0),0);
  const row=x=>`<div class="tx"><div class="t">${esc(x.b.name)}<small>${esc(fD(new Date(x.d+'T00:00')))} · ${esc(ACC[x.b.acc||'card'])}${x.paid?' · оплачено':!x.paid&&x.d<t&&month===t.slice(0,7)?' · <span class="out">просрочено</span>':''}</small></div><b class="num ${x.paid?'mute':'out'}">${fmt(x.b.amt)}</b>${x.paid?'<span class="paid" aria-label="Оплачено">✓</span>':`<button class="g" data-a="billpay" data-id="${esc(x.b.id)}">Оплатить</button>`}</div>`;
@@ -286,8 +294,9 @@ function billsCard(){
  <div class="w"><label>Название</label><input name="name" required placeholder="Например: Интернет Uzonline"></div>
  <div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" required></div><div><label>Число месяца</label><input name="day" inputmode="numeric" data-raw="1" required placeholder="1–31"></div>
  <div><label>Категория</label><select name="cat">${CATS.personal.out.map(c=>`<option${c==='Связь и интернет'?' selected':''}>${esc(c)}</option>`).join('')}</select></div><div><label>Счёт</label><select name="acc">${accOpts('card')}</select></div>
+ <div class="w"><label>Первый платёж — с месяца</label><input type="month" name="start" value="${month}"></div>
  <button class="w">Добавить платёж</button></form>
- ${((docs.bills&&docs.bills.items)||[]).map(b=>`<div class="tx"><div class="t">${esc(b.name)}<small>${+b.day}-го числа · ${fmt(b.amt)} сум</small></div><button class="ic" data-a="billdel" data-id="${esc(b.id)}" aria-label="Удалить платёж">×</button></div>`).join('')}</details></section>`}
+ ${((docs.bills&&docs.bills.items)||[]).map(b=>`<div class="tx"><div class="t">${esc(b.name)}<small>${+b.day}-го числа · ${fmt(b.amt)} сум${b.start?' · с '+esc(mName(b.start)):''}</small></div><button class="ic" data-a="billdel" data-id="${esc(b.id)}" aria-label="Удалить платёж">×</button></div>`).join('')}</details></section>`}
 
 // ---------- Цели накоплений (как в YNAB) ----------
 function goalsCard(){
@@ -304,7 +313,7 @@ function goalsCard(){
 function freeToSpend(l){
  const t=todayIso();if(month!==t.slice(0,7))return '';
  const inc=sum(l.filter(x=>x.s==='personal'),'in'),out=sum(l.filter(x=>x.s==='personal'||x.s==='car'),'out');
- const bills=billsState(month).filter(x=>!x.paid).reduce((a,x)=>a+(+x.b.amt||0),0)+((docs.loans&&docs.loans.items)||[]).map(loanInfo).filter(i=>!i.done&&!i.paidThis).reduce((a,i)=>a+i.pay,0);
+ const bills=billsState(month).filter(x=>!x.paid).reduce((a,x)=>a+(+x.b.amt||0),0)+((docs.loans&&docs.loans.items)||[]).map(loanInfo).filter(i=>!i.done&&!i.paidThis&&!i.ns).reduce((a,i)=>a+i.pay,0);
  const [y,mo]=month.split('-').map(Number),last=new Date(y,mo,0).getDate(),daysLeft=last-new Date().getDate()+1,free=inc-out-bills;
  if(!inc)return '<p class="mute" style="margin:10px 0 0;font-size:14px">Запишите доходы месяца — появится сумма, которую можно тратить в день.</p>';
  return `<div class="free ${free<0?'neg':''}"><div><small>Свободно до конца месяца</small><b class="num">${free<0?'−':''}${fmt(Math.abs(free))}</b></div><div><small>Можно тратить в день</small><b class="num">${free>0?fmt(free/daysLeft):0}</b></div></div><p class="mute" style="font-size:13px;margin:6px 0 0">Личный доход минус расходы, неоплаченные регулярные платежи и кредиты, на ${daysLeft} дн.</p>`}
@@ -530,7 +539,7 @@ function loanInfo(L){
  const pay=+L.pay||Math.round(annuity(+L.amount,L.rate,+L.term)),total=(+L.term&&pay)?pay*(+L.term):+L.amount||0,paid=+L.paid||0,left=Math.max(0,total-paid);
  const m=todayIso().slice(0,7),paidThis=(L.payments||[]).some(p=>p.d.startsWith(m)),due=billDate(m,L.day||1);
  const nLeft=pay?Math.ceil(left/pay):0;let end='';if(nLeft){const d=new Date(due+'T00:00');d.setMonth(d.getMonth()+(paidThis?nLeft:nLeft-1));end=d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}
- return{pay,total,paid,left,paidThis,due,nLeft,end,done:left<=0}}
+ return{pay,total,paid,left,paidThis,due,nLeft,end,done:left<=0,ns:(L.start||'').slice(0,7)>m}}
 function loansCard(){
  const LS=(docs.loans&&docs.loans.items)||[],t=todayIso(),infos=LS.map(L=>({L,i:loanInfo(L)}));
  const debt=infos.reduce((a,x)=>a+x.i.left,0),monthly=infos.filter(x=>!x.i.done).reduce((a,x)=>a+x.i.pay,0);
@@ -538,7 +547,7 @@ function loansCard(){
   return `<div class="loan"><div class="row"><b class="sp">${esc(L.name)}${L.bank?` <span class="mute" style="font-weight:500">· ${esc(L.bank)}</span>`:''}</b><span class="num ${i.done?'in':''}">${i.done?'выплачен':fmt(i.left)+' сум'}</span></div>
   <div class="meter goal"><i style="width:${i.total?Math.min(100,i.paid/i.total*100):0}%"></i></div>
   <div class="mute" style="font-size:13px">Выплачено ${fmt(i.paid)} из ${fmt(i.total)} сум${+L.rate?` · ${esc(String(L.rate))}% годовых`:''}</div>
-  ${i.done?'':`<div class="row" style="margin-top:6px"><span class="sp" style="font-size:14px">Платёж <b class="num">${fmt(i.pay)} сум</b> · ${+L.day||1}-го числа${i.end?`<br><span class="mute">Осталось ${i.nLeft} плат. — до ${esc(i.end)}</span>`:''}</span>${i.paidThis?'<span class="paid" aria-label="Оплачено в этом месяце">✓</span>':`<button class="${late?'':'g'}" data-a="loanpay" data-id="${esc(L.id)}">${late?'Просрочен':'Внести'}</button>`}</div>`}
+  ${i.done?'':`<div class="row" style="margin-top:6px"><span class="sp" style="font-size:14px">Платёж <b class="num">${fmt(i.pay)} сум</b> · ${+L.day||1}-го числа${i.end?`<br><span class="mute">Осталось ${i.nLeft} плат. — до ${esc(i.end)}</span>`:''}</span>${i.ns?`<span class="mute" style="font-size:13px">с ${esc(mName(L.start.slice(0,7)))}</span>`:i.paidThis?'<span class="paid" aria-label="Оплачено в этом месяце">✓</span>':`<button class="${late?'':'g'}" data-a="loanpay" data-id="${esc(L.id)}">${late?'Просрочен':'Внести'}</button>`}</div>`}
   ${open?`<form class="post" data-f="loanpay" data-id="${esc(L.id)}" style="margin-top:8px"><div class="grid2"><div><label>Сумма, сум</label><input name="amt" inputmode="numeric" data-m="1" value="${i.pay||''}" required></div><div><label>Дата</label><input type="date" name="d" value="${t}"></div><div class="w"><label>Откуда</label><select name="acc">${accOpts(L.acc||'card')}</select></div></div><div class="btns" style="margin-top:0"><button>Записать платёж</button><button type="button" class="g" data-a="loanpay" data-id="${esc(L.id)}">Отмена</button></div></form>`:''}
   <details><summary>История и настройки</summary>${(L.payments||[]).slice().reverse().map(p=>`<div class="tx"><div class="t">${esc(fD(new Date(p.d+'T00:00')))} ${new Date(p.d+'T00:00').getFullYear()}</div><b class="num out">${fmt(p.amt)}</b></div>`).join('')||'<p class="mute">Платежей через приложение пока не было.</p>'}
   <button type="button" class="danger" data-a="loandel" data-id="${esc(L.id)}" style="margin-top:8px">Удалить кредит</button></details></div>`};
@@ -548,7 +557,7 @@ function loansCard(){
  <div><label>Банк</label><input name="bank" placeholder="SQB"></div><div><label>Сумма кредита</label><input name="amount" inputmode="numeric" data-m="1" required></div>
  <div><label>Ставка, % годовых</label><input name="rate" inputmode="decimal" placeholder="0 — рассрочка"></div><div><label>Срок, мес.</label><input name="term" inputmode="numeric" data-raw="1" required></div>
  <div><label>Платёж в месяц</label><input name="pay" inputmode="numeric" data-m="1" placeholder="Посчитаем сами"></div><div><label>День платежа</label><input name="day" inputmode="numeric" data-raw="1" placeholder="1–31" required></div>
- <div><label>Уже выплачено</label><input name="paid" inputmode="numeric" data-m="1" placeholder="0"></div><div><label>Платить с</label><select name="acc">${accOpts('card')}</select></div>
+ <div><label>Уже выплачено</label><input name="paid" inputmode="numeric" data-m="1" placeholder="0"></div><div class="w"><label>Первый платёж — с месяца</label><input type="month" name="start" value="${month}"></div><div><label>Платить с</label><select name="acc">${accOpts('card')}</select></div>
  <button class="w">Добавить кредит</button></form></details></section>`}
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
@@ -800,77 +809,89 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date
 setInterval(()=>{if(Date.now()-lastAct>60000)relock()},15000);
 document.addEventListener('keydown',e=>{if(!locked()||forgot)return;if(/^\d$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('⌫')});
 const RULES=[
-'Начни день с самого трудного дела — остальное пойдёт легче.',
-'Не откладывай на завтра то, что займёт пять минут сегодня.',
-'Сначала заплати себе: откладывай часть каждого дохода.',
-'Обещай меньше — делай больше.',
-'Спи достаточно. Уставший человек принимает плохие решения.',
-'Записывай идеи сразу — память ненадёжна.',
-'Делай одно дело за раз и доводи его до конца.',
-'Сомневаешься — посчитай. Цифры честнее эмоций.',
-'Слушай больше, чем говоришь.',
-'Каждая покупка — это часы твоей работы. Стоит ли она их?',
-'Маленький шаг каждый день сильнее большого рывка раз в месяц.',
-'Отвечай за результат, а не за усилия.',
-'Береги здоровье: без него всё остальное не нужно.',
-'Звони родителям чаще, чем кажется нужным.',
-'Не спорь с тем, кто не хочет слышать. Сохрани силы для дела.',
-'Хорошая привычка — лучшая инвестиция.',
-'Ошибка — это урок, если ты сделал вывод.',
-'Не сравнивай себя с другими. Сравнивай с собой вчерашним.',
-'Если дело можно поручить — поручи и проверь.',
-'Деньги любят учёт.',
-'Благодари людей вслух.',
-'Решение, принятое сейчас, лучше идеального решения через месяц.',
-'Отдых — часть работы, а не награда за неё.',
-'Держи слово, даже в мелочах.',
-'Не трать время на то, что не приближает к цели.',
-'Учись чему-то новому каждую неделю.',
-'Сначала план на день — потом телефон.',
-'Порядок на столе — порядок в голове.',
-'Говори «нет» тому, что мешает главному.',
-'Каждый вечер отмечай, что получилось. Это даёт силы на завтра.',
-'Долг — это чужие деньги. Возвращай вовремя.',
-'Проверяй машину до того, как она подведёт.',
-'Окружай себя людьми, которые растут.',
-'Не принимай важных решений в гневе.',
-'Двигайся каждый день — хотя бы прогулка.',
-'Лучшее время начать было вчера. Следующее лучшее — сейчас.',
-'Простота побеждает сложность.',
-'Делай работу так, чтобы не было стыдно поставить подпись.',
-'Не ищи виноватых — ищи решение.',
-'Экономь на привычках, а не на здоровье и знаниях.',
-'Хвали публично, критикуй наедине.',
-'Время с семьёй не возвращается — не откладывай его.',
-'Пиши цели на бумаге — так они становятся планом.',
-'Каждая проблема меньше, если разбить её на шаги.',
-'Будь вежлив со всеми — мир тесен.',
-'Сначала пойми клиента, потом продавай.',
-'Не бойся спросить — бойся остаться в неведении.',
-'Терпение и регулярность делают невозможное возможным.',
-'Утро задаёт тон всему дню.',
-'Не трать больше, чем зарабатываешь. Это правило без исключений.',
-'Успех любит подготовку.',
-'Помогай, когда можешь, — это возвращается.',
-'Улыбка ничего не стоит, но многое меняет.',
-'Доверяй, но проверяй цифры.',
-'Каждый месяц подводи итоги — так видно, куда идёшь.',
-'Не жди мотивации — начни, и она придёт.',
-'Меньше жалоб — больше действий.',
-'Цени то, что уже есть.',
-'Будь тем человеком, на которого можно положиться.',
-'Сегодня — лучший день, чтобы стать немного лучше.'
+{t:'Путь в тысячу ли начинается с первого шага.',a:'Лао-цзы'},
+{t:'Ҳаракатда — баракат. В движении — достаток.',a:'Узбекская пословица'},
+{t:'Жизнь — как езда на велосипеде: чтобы сохранить равновесие, нужно двигаться.',a:'Альберт Эйнштейн'},
+{t:'Упал семь раз — встань восемь.',a:'Японская пословица'},
+{t:'Единственный способ делать великую работу — любить то, что делаешь.',a:'Стив Джобс'},
+{t:'Понемногу учась, становятся мудрыми; капля за каплей собирается река.',a:'Алишер Навои'},
+{t:'Мы — то, что мы делаем постоянно. Совершенство — не поступок, а привычка.',a:'Уилл Дюрант, об Аристотеле'},
+{t:'Терпение и труд всё перетрут.',a:'Русская пословица'},
+{t:'Лучшее время посадить дерево было двадцать лет назад. Следующее лучшее время — сегодня.',a:'Китайская пословица'},
+{t:'Пока мы откладываем жизнь, она проходит.',a:'Сенека'},
+{t:'Сильный рукой одолеет одного, сильный знанием — тысячу.',a:'Узбекская пословица'},
+{t:'Время — деньги.',a:'Бенджамин Франклин'},
+{t:'Если хочешь идти быстро — иди один. Если хочешь идти далеко — идите вместе.',a:'Африканская пословица'},
+{t:'Не потому, что трудно, мы не дерзаем, а потому, что не дерзаем, оно трудно.',a:'Сенека'},
+{t:'Сабр таги — сариқ олтин. На дне терпения — золото.',a:'Узбекская пословица'},
+{t:'Не бойся идти медленно, бойся стоять на месте.',a:'Китайская пословица'},
+{t:'Недостаточно знать — нужно применять. Недостаточно хотеть — нужно делать.',a:'Иоганн Вольфганг Гёте'},
+{t:'Капля камень точит.',a:'Овидий'},
+{t:'Не откладывайте то, что осталось после трат, — тратьте то, что осталось после сбережений.',a:'Уоррен Баффетт'},
+{t:'Дорогу осилит идущий.',a:'Русская пословица'},
+{t:'Остерегайтесь мелких расходов: маленькая течь потопит большой корабль.',a:'Бенджамин Франклин'},
+{t:'Вақт — олтиндан қиммат. Время дороже золота.',a:'Узбекская пословица'},
+{t:'Не события беспокоят людей, а их мнения о событиях.',a:'Эпиктет'},
+{t:'Кто идёт медленно, тот идёт далеко.',a:'Итальянская пословица'},
+{t:'Старайся стать не успешным человеком, а ценным.',a:'Альберт Эйнштейн'},
+{t:'Труд избавляет нас от трёх великих зол: скуки, порока и нужды.',a:'Вольтер'},
+{t:'Семь раз отмерь — один раз отрежь.',a:'Русская пословица'},
+{t:'Когда дует ветер перемен, одни строят стены, а другие — ветряные мельницы.',a:'Китайская пословица'},
+{t:'Благородный человек требует с себя, низкий человек — с других.',a:'Конфуций'},
+{t:'Бирлашган ўзар, бирлашмаган тўзар. Кто вместе — опередит, кто порознь — рассыплется.',a:'Узбекская пословица'},
+{t:'Цена — это то, что вы платите. Ценность — то, что вы получаете.',a:'Уоррен Баффетт'},
+{t:'Всегда кажется, что это невозможно, пока не сделаешь.',a:'Нельсон Мандела'},
+{t:'Даже обезьяна падает с дерева.',a:'Японская пословица'},
+{t:'Краткость — сестра таланта.',a:'Антон Чехов'},
+{t:'Сила — в справедливости.',a:'Амир Темур'},
+{t:'Рано ложиться и рано вставать — вот что делает человека здоровым, богатым и мудрым.',a:'Бенджамин Франклин'},
+{t:'Скажи мне — и я забуду. Покажи мне — и я запомню. Дай мне сделать — и я пойму.',a:'Китайская пословица'},
+{t:'Дисциплина — это мост между целями и достижениями.',a:'Джим Рон'},
+{t:'Ученье — свет, а неученье — тьма.',a:'Русская пословица'},
+{t:'Терпение — ключ к радости.',a:'Арабская пословица'},
+{t:'Учиться и не размышлять — напрасно терять время; размышлять и не учиться — опасно.',a:'Конфуций'},
+{t:'Яхши сўз — жон озиғи. Доброе слово — пища для души.',a:'Узбекская пословица'},
+{t:'Знающий людей — разумен. Знающий себя — просветлён.',a:'Лао-цзы'},
+{t:'Где есть желание, там найдётся и путь.',a:'Английская пословица'},
+{t:'Думаете ли вы, что можете, или думаете, что не можете, — в обоих случаях вы правы.',a:'Генри Форд'},
+{t:'Береги платье снову, а честь смолоду.',a:'Русская пословица'},
+{t:'Гений — это один процент вдохновения и девяносто девять процентов пота.',a:'Томас Эдисон'},
+{t:'Даже если небо обрушится, найдётся дыра, чтобы выбраться.',a:'Корейская пословица'},
+{t:'Счастье не в том, чтобы делать всегда, что хочешь, а в том, чтобы всегда хотеть того, что делаешь.',a:'Лев Толстой'},
+{t:'Меҳнат — бахт келтирар. Труд приносит счастье.',a:'Узбекская пословица'},
+{t:'Если что-то тебе не по силам, не думай, что это не под силу человеку.',a:'Марк Аврелий'},
+{t:'Сделал дело — гуляй смело.',a:'Русская пословица'},
+{t:'Я не боюсь того, кто изучил десять тысяч ударов. Я боюсь того, кто изучил один удар десять тысяч раз.',a:'Брюс Ли'},
+{t:'Собака лает, а караван идёт.',a:'Восточная пословица'},
+{t:'Жизнь коротка, искусство вечно.',a:'Гиппократ'},
+{t:'Повторение — мать учения.',a:'Латинская пословица'},
+{t:'Аппетит приходит во время еды.',a:'Франсуа Рабле'},
+{t:'Правило №1: никогда не теряйте деньги. Правило №2: никогда не забывайте правило №1.',a:'Уоррен Баффетт'},
+{t:'Без труда не выловишь и рыбку из пруда.',a:'Русская пословица'},
+{t:'Знай противника и знай себя — и в ста сражениях не потерпишь поражения.',a:'Сунь-цзы'},
+{t:'Ватан остонадан бошланади. Родина начинается с порога.',a:'Узбекская пословица'},
+{t:'Мудрость — дочь опыта.',a:'Леонардо да Винчи'},
+{t:'Скажи мне, кто твой друг, и я скажу, кто ты.',a:'Мигель де Сервантес'},
+{t:'Москва не сразу строилась.',a:'Русская пословица'},
+{t:'Надо возделывать свой сад.',a:'Вольтер'},
+{t:'Познай самого себя.',a:'Надпись в храме Аполлона в Дельфах'},
+{t:'Утро вечера мудренее.',a:'Русская пословица'},
+{t:'В человеке должно быть всё прекрасно: и лицо, и одежда, и душа, и мысли.',a:'Антон Чехов'},
+{t:'Копейка рубль бережёт.',a:'Русская пословица'},
+{t:'Кто рано встаёт, тому Бог подаёт.',a:'Русская пословица'},
+{t:'Друг — это одна душа, живущая в двух телах.',a:'Аристотель'},
+{t:'Илм олиш — игна билан қудуқ қазиш. Получать знания — что колодец иглой копать.',a:'Узбекская пословица'}
 ];
 function dailyRule(){
  if(document.querySelector('.rule'))return;
- const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date(t.slice(0,4)+'-01-01T00:00'))/864e5),rule=RULES[day%RULES.length];
- const o=document.createElement('div');o.className='rule';o.setAttribute('role','dialog');o.setAttribute('aria-label','Правило дня');
- o.innerHTML=`<div class="rule-top"><b>Правило дня</b><span class="rule-d"></span></div><div class="rule-mid"><div class="rule-q" aria-hidden="true">“</div><p class="rule-t"></p><div class="rule-line"></div></div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
- o.querySelector('.rule-t').textContent=rule;
+ const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date('2026-01-01T00:00'))/864e5),q=RULES[((day%RULES.length)+RULES.length)%RULES.length];
+ const o=document.createElement('div');o.className='rule';o.setAttribute('role','dialog');o.setAttribute('aria-label','Мысль дня');
+ o.innerHTML=`<div class="rule-top"><b>Мысль дня</b><span class="rule-d"></span></div><div class="rule-mid"><div class="rule-q" aria-hidden="true">“</div><p class="rule-t"></p><p class="rule-a"></p><div class="rule-line"></div></div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
+ o.querySelector('.rule-t').textContent=q.t;o.querySelector('.rule-a').textContent='— '+q.a;
  const ds=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});o.querySelector('.rule-d').textContent=ds[0].toUpperCase()+ds.slice(1);
  document.body.appendChild(o);
  const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),300)};
- o.querySelector('button').onclick=close;setTimeout(close,5000)}
+ o.querySelector('button').onclick=close;setTimeout(close,7000)}
 let ruleAway=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)ruleAway=Date.now();else if(ruleAway&&Date.now()-ruleAway>60000)dailyRule()});
 function render(){
  const tb=document.querySelector('.tabs'),lb=document.getElementById('lockbtn'),ap=document.getElementById('app');
@@ -922,6 +943,7 @@ document.addEventListener('click',e=>{
  if(A==='stashshow'){if(docs.sec&&docs.sec.hash){stashAsk=true;render();const p=document.getElementById('stashpin');if(p)p.focus()}else{stashOpen=true;render()}return}
  if(A==='stashhide'){stashOpen=false;stashAsk=false;render();return}
  if(A==='hab'){const H=clone(docs.habits)||{items:[],log:{}};H.log=H.log||{};const d=b.dataset.v,l=H.log[d]||[];H.log[d]=l.includes(id)?l.filter(x=>x!==id):[...l,id];put('habits',H);return}
+ if(A==='habday'){const H=clone(docs.habits)||{items:[]},h=(H.items||[]).find(x=>x.id===id);if(!h)return;const i=+b.dataset.v;let ds=h.days&&h.days.length?h.days.slice():[0,1,2,3,4,5,6];ds=ds.includes(i)?ds.filter(x=>x!==i):[...ds,i].sort();if(!ds.length){toast('Нужен хотя бы один день');return}h.days=ds.length===7?[]:ds;put('habits',H);return}
  if(A==='habdel'){const pv={habits:clone(docs.habits)},H=clone(docs.habits)||{items:[]};H.items=(H.items||[]).filter(x=>x.id!==id);put('habits',H);showUndo('Привычка удалена',pv);return}
  if(A==='billpay'){const bm=b.dataset.m||month,B=clone(docs.bills)||{items:[],paid:{}},bl=(B.items||[]).find(x=>x.id===id);if(!bl)return;B.paid=B.paid||{};if((B.paid[bm]||[]).includes(id))return;B.paid[bm]=[...(B.paid[bm]||[]),id];
   const t0=todayIso(),d=bm===t0.slice(0,7)?t0:billDate(bm,bl.day),m='m'+d.slice(0,7),pv={bills:clone(docs.bills),[m]:clone(docs[m])},doc=clone(docs[m])||{tx:[]};
@@ -1015,8 +1037,8 @@ document.addEventListener('submit',e=>{
   if(odo>(+c.odo||0))c.odo=odo;svcOpen='';put('car',c);
   if(sm>0){const m='m'+d.slice(0,7),doc=clone(docs[m])||{tx:[]};doc.tx.push({id:uid(),ts:Date.now(),s:'car',type:'out',amt:sm,cat:'ТО и сервис',acc:v('acc')||'cash',d,note:it.name+(note?' · '+note:'')});put(m,doc)}
   toast('Записано: '+it.name+(odo?' на '+fmt(odo)+' км':''));return}
- if(F==='habit'){const nm=v('name');if(!nm)return;const H=clone(docs.habits)||{items:[],log:{}};H.items=H.items||[];H.items.push({id:uid(),name:nm});put('habits',H);toast('Привычка добавлена');return}
- if(F==='bill'){const a=n(v('amt')),day=Math.min(31,Math.max(1,parseInt(v('day'))||1)),nm=v('name');if(!nm||!(a>0)){toast('Укажите название и сумму');return}const B=clone(docs.bills)||{items:[],paid:{}};B.items=B.items||[];B.items.push({id:uid(),name:nm,amt:a,day,cat:v('cat'),acc:v('acc')||'card'});put('bills',B);toast('Платёж добавлен: '+day+'-го числа');return}
+ if(F==='habit'){const nm=v('name');if(!nm)return;const days=[0,1,2,3,4,5,6].filter(i=>f.elements['d'+i]&&f.elements['d'+i].checked);if(!days.length){toast('Выберите хотя бы один день');return}const H=clone(docs.habits)||{items:[],log:{}};H.items=H.items||[];H.items.push({id:uid(),name:nm,days:days.length===7?[]:days});put('habits',H);toast('Привычка добавлена');return}
+ if(F==='bill'){const a=n(v('amt')),day=Math.min(31,Math.max(1,parseInt(v('day'))||1)),nm=v('name');if(!nm||!(a>0)){toast('Укажите название и сумму');return}const B=clone(docs.bills)||{items:[],paid:{}};B.items=B.items||[];const st=/^\d{4}-\d{2}$/.test(v('start'))?v('start'):month;B.items.push({id:uid(),name:nm,amt:a,day,cat:v('cat'),acc:v('acc')||'card',start:st});put('bills',B);toast('Платёж добавлен: '+day+'-го числа, с '+mName(st));return}
  if(F==='goal'){const nm=v('name'),tg=n(v('target'));if(!nm||!(tg>0)){toast('Укажите цель и сумму');return}const G=clone(docs.goals)||{items:[]};G.items=G.items||[];G.items.push({id:uid(),name:nm,target:tg,saved:n(v('saved'))||0,due:v('due')});put('goals',G);toast('Цель создана');return}
  if(F==='goaladd'){const a=n(v('amt'));if(!a)return;const G=clone(docs.goals)||{items:[]},g=(G.items||[]).find(x=>x.id===f.dataset.id);if(!g)return;const pv={goals:clone(docs.goals)};g.saved=(+g.saved||0)+a;put('goals',G);showUndo('Цель пополнена на '+fmt(a),pv);return}
  if(F==='cdoc'){const nm=v('name'),ex=v('exp');if(!nm||!ex)return;const D=clone(docs.cardocs)||{items:[]};D.items=D.items||[];D.items.push({id:uid(),name:nm,exp:ex});put('cardocs',D);toast('Документ добавлен');return}
@@ -1025,7 +1047,7 @@ document.addEventListener('submit',e=>{
   UTIL.forEach((u,i)=>{const a=n(v('u'+i));if(a>0){tot+=a;doc.tx.push({id:uid(),ts:Date.now(),s:'personal',type:'out',amt:a,cat:'Коммунальные услуги',sub:u,acc:v('acc')||'card',d,note:u})}});
   if(!tot){toast('Введите хотя бы одну сумму');return}put(key,doc);utilMonth=m;toast('Записано: '+fmt(tot)+' сум');return}
  if(F==='loan'){const nm=v('name'),amount=n(v('amount')),term=parseInt(v('term'))||0,day=Math.min(31,Math.max(1,parseInt(v('day'))||1));if(!nm||!(amount>0)||!term){toast('Укажите название, сумму и срок');return}
-  const LS=clone(docs.loans)||{items:[]};LS.items=LS.items||[];const L={id:uid(),name:nm,bank:v('bank'),amount,rate:n(v('rate'))||0,term,pay:n(v('pay'))||0,day,paid:n(v('paid'))||0,acc:v('acc')||'card',start:todayIso(),payments:[]};if(!L.pay)L.pay=Math.round(annuity(amount,L.rate,term));LS.items.push(L);put('loans',LS);toast('Кредит добавлен · платёж '+fmt(L.pay)+' сум');return}
+  const LS=clone(docs.loans)||{items:[]};LS.items=LS.items||[];const L={id:uid(),name:nm,bank:v('bank'),amount,rate:n(v('rate'))||0,term,pay:n(v('pay'))||0,day,paid:n(v('paid'))||0,acc:v('acc')||'card',start:(/^\d{4}-\d{2}$/.test(v('start'))?v('start'):month)+'-01',payments:[]};if(!L.pay)L.pay=Math.round(annuity(amount,L.rate,term));LS.items.push(L);put('loans',LS);toast('Кредит добавлен · платёж '+fmt(L.pay)+' сум');return}
  if(F==='loanpay'){const a=n(v('amt'));if(!(a>0)){toast('Введите сумму');return}loanPay='';loanRecord(f.dataset.id,a,v('d')||todayIso(),v('acc'));return}
  if(F==='income'){const nm=v('name'),plan=n(v('plan')),day=Math.min(31,Math.max(1,parseInt(v('day'))||1));if(!nm||!(plan>0)){toast('Укажите название и сумму');return}
   const I=clone(docs.income)||{items:[]};I.items=I.items||[];const sc=v('s')||'personal';I.items.push({id:uid(),name:nm,s:sc,cat:sc==='personal'?'Зарплата':'Оплата клиента',plan,day,acc:v('acc')||'card'});put('income',I);toast('Источник дохода добавлен');return}
@@ -1081,7 +1103,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='24 · 30.11';
+const APPV='25 · 30.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
