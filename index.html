@@ -141,6 +141,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .pc{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.pc.today .pcd b{color:var(--acc)}.pcd{width:42px;flex:none;text-align:center;line-height:1.1}.pcd b{display:block;font-size:20px}.pcd small{color:var(--mute);font-size:12px}.pci{flex:1;min-width:0;display:grid;gap:4px}.pci .row{flex-wrap:nowrap}.pci .sp{min-width:0}
 button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{flex:none!important;width:52px;font-size:20px;padding:0}.mic.on{background:var(--out);color:#fff;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.6}}
 #net{position:fixed;left:12px;max-width:calc(100% - 96px);top:calc(env(safe-area-inset-top) + 12px);z-index:60;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;pointer-events:none}#net[hidden]{display:none}
+.scangrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.scanpg{margin:0;position:relative;background:var(--bg);border-radius:10px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}.scanpg img{max-width:100%;max-height:100%;object-fit:contain}.scanpg figcaption{position:absolute;top:4px;left:6px;font-size:12px;font-weight:700;background:var(--card);border-radius:8px;padding:1px 6px}.scanbt{position:absolute;bottom:4px;left:0;right:0;display:flex;gap:4px;justify-content:center}.scanbt .ic{width:28px!important;min-width:0!important;flex:none;height:28px;min-height:28px;padding:0;font-size:15px;background:var(--card);border-radius:50%;box-shadow:0 1px 3px #0003}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -552,7 +553,7 @@ function loansCard(){
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
  return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
- ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
+ ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}<div class="btns" style="margin-top:10px"><button class="g" data-a="mpdf">📄 PDF-отчёт за месяц</button></div>${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
  ${payCal()}${incomeCard()}${billsCard()}${loansCard()}${utilCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
  ${limitsCard(l)}${goalsCard()}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
  <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
@@ -599,9 +600,59 @@ function vProj(){
 function pTask(t){return `<div class="task${t.done?' done':''}"><label><input type="checkbox" data-a="ptg" data-id="${esc(t.id)}"${t.done?' checked':''}><span>${esc(t.t)}</span></label><button class="ic" data-a="pdel" data-id="${esc(t.id)}" aria-label="Удалить">×</button></div>`}
 
 function sel(id,key,list){return `<select id="${id}" data-ds="${key}">${list.map(x=>`<option${x===docS[key]?' selected':''}>${esc(x)}</option>`).join('')}</select>`}
+// ---------- Скан листа в PDF ----------
+const scanS={pages:[],mode:'doc',name:'',busy:false};
+function scanCard(){
+ const S=scanS,n=S.pages.length;
+ return `<section class="card"><h2>Скан листа в PDF</h2>
+ <p class="mute" style="margin-top:0">Сфотографируйте лист — приложение сделает его белым и чётким, как скан, и соберёт страницы в один PDF.</p>
+ <div class="btns" style="margin-top:0"><label class="btn${n?' g':''}" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">📷 ${n?'Ещё страница':'Сфотографировать лист'}<input type="file" id="scancam" accept="image/*" capture="environment" hidden></label><label class="btn g" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Из галереи<input type="file" id="scangal" accept="image/*" multiple hidden></label></div>
+ ${S.busy?'<p class="mute">Обрабатываю фото…</p>':''}
+ ${n?`<div class="seg" role="radiogroup" aria-label="Вид" style="margin:12px 0 8px"><button class="${S.mode==='doc'?'on':''}" data-a="scanmode" data-v="doc" role="radio" aria-checked="${S.mode==='doc'}">Чёрно-белый</button><button class="${S.mode==='color'?'on':''}" data-a="scanmode" data-v="color" role="radio" aria-checked="${S.mode==='color'}">Цветной</button></div>
+ <div class="scangrid">${S.pages.map((p,i)=>`<figure class="scanpg"><img src="${S.mode==='doc'?p.doc:p.color}" alt="Страница ${i+1}" style="transform:rotate(${p.rot}deg)${p.rot%180?' scale(.75)':''}"><figcaption>${i+1}</figcaption><div class="scanbt">${i?`<button class="ic" data-a="scanup" data-i="${i}" aria-label="Переместить страницу ${i+1} выше">↑</button>`:''}<button class="ic" data-a="scanrot" data-i="${i}" aria-label="Повернуть страницу ${i+1}">↻</button><button class="ic" data-a="scandel" data-i="${i}" aria-label="Удалить страницу ${i+1}">×</button></div></figure>`).join('')}</div>
+ <label style="margin-top:10px">Название файла</label><input id="scanname" data-scan="name" value="${esc(S.name)}" placeholder="Например: Акт сверки">
+ <div class="btns"><button data-a="scanpdf">Скачать PDF · ${n} стр.</button>${navigator.canShare?'<button class="g" data-a="scanshare">Отправить</button>':''}<button class="g" data-a="scanclear">Очистить</button></div>`:''}</section>`}
+function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u})}
+async function scanAdd(files){
+ scanS.busy=true;render();
+ for(const f of files){try{const im=await loadImg(f),k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight));let w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);let color=c.toDataURL('image/jpeg',.85);
+  let d=x.getImageData(0,0,w,h),a=d.data,g=new Uint8ClampedArray(w*h);const hist=new Uint32Array(256);
+  for(let i=0,j=0;i<a.length;i+=4,j++){const v=(a[i]*.299+a[i+1]*.587+a[i+2]*.114)|0;g[j]=v;hist[v]++}
+  {let med=0,cm=0;for(let v=0;v<256;v++){cm+=hist[v];if(cm>=w*h/2){med=v;break}}const thr=Math.max(90,med*.88),br=v=>v>thr;
+   const rowOk=y=>{let c=0;for(let x0=0;x0<w;x0+=4)if(br(g[y*w+x0]))c++;return c>w/4*.6},colOk=x0=>{let c=0;for(let y=0;y<h;y+=4)if(br(g[y*w+x0]))c++;return c>h/4*.6};
+   let t0=0,b0=h-1,l0=0,r0=w-1;while(t0<h/3&&!rowOk(t0))t0++;while(b0>h*2/3&&!rowOk(b0))b0--;while(l0<w/3&&!colOk(l0))l0++;while(r0>w*2/3&&!colOk(r0))r0--;
+   const mg=6;t0=Math.max(0,t0+mg);b0=Math.min(h-1,b0-mg);l0=Math.max(0,l0+mg);r0=Math.min(w-1,r0-mg);
+   if((t0>8||l0>8||b0<h-9||r0<w-9)&&(r0-l0)>w*.4&&(b0-t0)>h*.4){const nw=r0-l0+1,nh=b0-t0+1,cc=document.createElement('canvas');cc.width=nw;cc.height=nh;cc.getContext('2d').drawImage(c,l0,t0,nw,nh,0,0,nw,nh);
+    const ng=new Uint8ClampedArray(nw*nh);hist.fill(0);for(let y=0;y<nh;y++)for(let x0=0;x0<nw;x0++){const v=g[(y+t0)*w+x0+l0];ng[y*nw+x0]=v;hist[v]++}
+    c.width=nw;c.height=nh;x.drawImage(cc,0,0);w=nw;h=nh;g=ng;color=c.toDataURL('image/jpeg',.85);d=x.getImageData(0,0,w,h);a=d.data}}
+  let lo=0,hi=255,acc=0;const tot=w*h;for(let v=0;v<256;v++){acc+=hist[v];if(acc>tot*.02){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>tot*.25){hi=v;break}}
+  lo=Math.max(0,Math.min(lo,hi-90));const sc=255/(hi-lo);
+  for(let i=0,j=0;i<a.length;i+=4,j++){let v=(g[j]-lo)*sc;v=v>235?255:v<0?0:v;v=255*Math.pow(v/255,1.6);a[i]=a[i+1]=a[i+2]=v}
+  x.putImageData(d,0,0);scanS.pages.push({color,doc:c.toDataURL('image/jpeg',.8),rot:0,w,h})}catch(e){toast('Не удалось открыть фото')}}
+ scanS.busy=false;render();toast('Страниц: '+scanS.pages.length)}
+async function scanPdf(){
+ if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ let doc=null;
+ for(const p of scanS.pages){const src=scanS.mode==='doc'?p.doc:p.color,r=((p.rot%360)+360)%360,side=r===90||r===270;
+  const im=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src=src});
+  const c=document.createElement('canvas');c.width=side?p.h:p.w;c.height=side?p.w:p.h;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(r*Math.PI/180);x.drawImage(im,-p.w/2,-p.h/2);
+  const land=c.width>c.height,PW=land?297:210,PH=land?210:297,m=8,k=Math.min((PW-2*m)/c.width,(PH-2*m)/c.height),iw=c.width*k,ih=c.height*k;
+  if(!doc)doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:land?'l':'p'});else doc.addPage('a4',land?'l':'p');
+  doc.addImage(c.toDataURL('image/jpeg',.85),'JPEG',(PW-iw)/2,(PH-ih)/2,iw,ih)}
+ return doc.output('blob')}
+function scanName(){return (scanS.name.trim()||'Скан '+todayIso()).replace(/[\\/:*?"<>|]+/g,' ')+'.pdf'}
+function monthPdfText(){
+ const l=allTx().filter(x=>x.d.startsWith(month)).sort((a,b)=>a.d.localeCompare(b.d)),[y,m]=month.split('-').map(Number),mn=new Date(y,m-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+ const i=sum(l,'in'),o=sum(l,'out'),L=[`Финансы за ${mn}`,'',`Доход: ${fmt(i)} сум`,`Расход: ${fmt(o)} сум`,`Итог: ${i-o<0?'−':'+'}${fmt(Math.abs(i-o))} сум`,''];
+ const cats={};l.filter(x=>x.type==='out').forEach(x=>cats[x.cat]=(cats[x.cat]||0)+(+x.amt||0));const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+ if(cs.length){L.push('Расходы по категориям:');cs.forEach(([c,v])=>L.push(`   ${c} — ${fmt(v)} сум`));L.push('')}
+ const ev=monthEvents(month).filter(x=>x.k!=='inc');if(ev.length){L.push('Платежи месяца:');ev.forEach(x=>L.push(`   ${x.d.slice(8)}.${x.d.slice(5,7)}  ${x.name} — ${fmt(x.amt)} сум  ${x.paid?'(оплачено)':'(не оплачено)'}`));L.push('')}
+ if(l.length){L.push('Операции:');l.forEach(x=>L.push(`   ${x.d.slice(8)}.${x.d.slice(5,7)}  ${x.type==='in'?'+':'−'}${fmt(x.amt)}  ${x.cat}${x.note?' · '+x.note:''}  [${SCOPE[x.s]||''}]`))}
+ L.push('',`Сформировано в Daybook ${new Date().toLocaleDateString('ru-RU')}`);return L.join('\n')}
 function vDocs(){
  const S=docS,saved=Object.keys(docs).filter(k=>k.startsWith('d-')).map(k=>({id:k,...docs[k]})).sort((a,b)=>(b.ts||0)-(a.ts||0));
- return `<h1>Документы</h1><section class="card"><label class="file"><input type="file" id="dfile" accept=".docx,.pdf,application/pdf,.txt">Загрузить файл: PDF, Word (.docx) или .txt</label>
+ return `<h1>Документы</h1>${scanCard()}<section class="card"><label class="file"><input type="file" id="dfile" accept=".docx,.pdf,application/pdf,.txt">Загрузить файл: PDF, Word (.docx) или .txt</label>
  ${S.fileName?`<p class="mute" style="margin:0 0 8px">Файл: ${esc(S.fileName)}</p>`:''}
  <div class="stack2"><input id="dtitle" data-ds="title" placeholder="Название документа" value="${esc(S.title||'')}" aria-label="Название"><textarea id="dtext" class="doctext" data-ds="text" placeholder="Текст документа…" aria-label="Текст">${esc(S.text)}</textarea></div>
  <div class="btns"><button data-a="dsave" data-k="text">Сохранить</button><button class="g" data-a="dcopy" data-k="text">Копировать</button><button class="g" data-a="ddl" data-k="text" data-f="pdf">Скачать PDF</button><button class="g" data-a="ddl" data-k="text">Скачать Word</button><button class="g" data-a="dnew">Новый</button></div>
@@ -829,7 +880,7 @@ function render(){
  tb.hidden=false;lb.hidden=secOpen;
  const a=document.activeElement,fid=a&&a.id;
  const app=document.getElementById('app');
- const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
+ const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||x.dataset.scan!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
  const op=[...app.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):''));
  app.innerHTML=(secOpen?secCard():'')+(tab==='week'?vWeek:tab==='money'?vMoney:tab==='car'?vCar:tab==='docs'?vDocs:vProj)();
  app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
@@ -881,6 +932,15 @@ document.addEventListener('click',e=>{
  if(A==='utilm'){utilMonth=b.dataset.v;render();return}
  if(A==='forceupd'){toast('Обновляю…');Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))):0,window.caches?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0]).finally(()=>location.replace(location.pathname+'?u='+Date.now()));return}
  if(A==='cur'){const x=b.parentNode.previousElementSibling;if(!x)return;const k=curKey(x),u=CURS[k]!=='usd';CURS[k]=u?'usd':'uzs';if(u&&!RATE)toast('Курс $ загружается…');x.inputMode=u?'decimal':'numeric';b.classList.toggle('on',u);b.textContent=(u?'$':'сум')+' ⇄';b.setAttribute('aria-label','Валюта суммы: '+(u?'доллары':'сумы')+', нажмите чтобы сменить');curHint(x);x.focus();return}
+ if(A==='scanmode'){scanS.mode=b.dataset.v;render();return}
+ if(A==='scanrot'){const p=scanS.pages[+b.dataset.i];if(p){p.rot=(p.rot+90)%360;render()}return}
+ if(A==='scanup'){const i=+b.dataset.i;if(i>0){const P=scanS.pages;[P[i-1],P[i]]=[P[i],P[i-1]];render()}return}
+ if(A==='scandel'){scanS.pages.splice(+b.dataset.i,1);render();return}
+ if(A==='scanclear'){scanS.pages=[];scanS.name='';render();return}
+ if(A==='scanpdf'||A==='scanshare'){if(!scanS.pages.length)return;toast('Собираю PDF…');(async()=>{let blob;try{blob=await scanPdf()}catch(e){toast('Не удалось создать PDF — проверьте интернет');return}
+  const nm=scanName();if(A==='scanshare'){const file=new File([blob],nm,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nm})}catch(e){}return}}
+  saveBlob(blob,nm);toast('PDF сохранён в «Загрузки»')})();return}
+ if(A==='mpdf'){toast('Готовлю PDF…');(async()=>{try{saveBlob(await makePdf(monthPdfText()),'Финансы '+month+'.pdf');toast('PDF сохранён в «Загрузки»')}catch(e){toast('Не удалось создать PDF — проверьте интернет')}})();return}
  if(A==='loanquick'){const L=((docs.loans&&docs.loans.items)||[]).find(x=>x.id===id);if(!L)return;const bm=b.dataset.m||todayIso().slice(0,7);if((L.payments||[]).some(p=>p.d.startsWith(bm)))return;const t0=todayIso();loanRecord(id,loanInfo(L).pay,bm===t0.slice(0,7)?t0:billDate(bm,L.day||1),L.acc);return}
  if(A==='incpay'){incPay=incPay===id?'':id;if(tab!=='money'){tab='money';render();scrollTo(0,0)}else render();return}
  if(A==='incdel'){const pv={income:clone(docs.income)},I=clone(docs.income)||{items:[]};I.items=(I.items||[]).filter(x=>x.id!==id);put('income',I);showUndo('Источник удалён',pv);return}
@@ -1005,9 +1065,10 @@ function fmtInput(t,keepCaret){if(!t||t.tagName!=='INPUT'||t.type==='password'||
  const f=int.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+dec;if(f===raw)return;t.value=f;
  if(keepCaret){let c=0,i=0;while(i<f.length&&c<before){if(/[\d,]/.test(f[i]))c++;i++}try{t.setSelectionRange(i,i)}catch(e){}}}
 document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.dataset&&e.target.dataset.m)curHint(e.target)},true);
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
+ if((t.id==='scancam'||t.id==='scangal')&&t.files.length){const fs=[...t.files];t.value='';scanAdd(fs);return}
  if(t.id==='restorefile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o||o.app!=='daybook'||typeof o.docs!=='object')throw 0;restoreData=o.docs;render()}catch(e){toast('Это не файл копии Daybook')}t.value='';return}
  if(t.id!=='dfile'||!t.files[0])return;const f=t.files[0];
  Object.assign(docS,{fileName:f.name,curId:null,title:f.name.replace(/\.[^.]+$/,'')});
@@ -1020,7 +1081,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='23 · 29.11';
+const APPV='24 · 30.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
