@@ -923,7 +923,7 @@ document.addEventListener('click',e=>{
  if(A==='pinforgot'){forgot=!forgot;render();return}
  if(A==='secopen'){if(secOpen){secOpen=false;recCode='';render()}else openSec();return}
  if(A==='authmode'){authMode=authMode==='up'?'in':'up';authMsg='';render();return}
- if(A==='forgotpass'){const em=(document.querySelector('[data-f=auth] [name=email]')||{}).value||'';if(!em){toast('Введите email');return}SB.auth.resetPasswordForEmail(em.trim(),{redirectTo:location.origin}).then(({error})=>{authMsg=error?'Не удалось отправить письмо':'Письмо со ссылкой для смены пароля отправлено на '+em;render()});return}
+ if(A==='forgotpass'){const em=(document.querySelector('[data-f=auth] [name=email]')||{}).value||'';if(!em){toast('Введите email');return}SB.auth.resetPasswordForEmail(em.trim(),{redirectTo:location.origin+location.pathname}).then(({error})=>{authMsg=error?'Не удалось отправить письмо':'Письмо со ссылкой для смены пароля отправлено на '+em;render()});return}
  if(A==='logout'){try{localStorage.removeItem(lsK('c'));localStorage.removeItem(lsK('q'))}catch(e){}for(const k in OQ)delete OQ[k];SB.auth.signOut();return}
  if(A==='tglink'){fn('link').then(r=>{if(r.code){tgLink=r;render()}else toast(r.error==='no_token'?'Бот ещё не настроен':'Ошибка — попробуйте ещё раз')});return}
  if(A==='tgcheck'){fn('status').then(r=>{tgSt=r;if(r.linked){tgLink=null;toast('Telegram подключён')}else toast('Пока не подключён — нажмите Start в боте');render()});return}
@@ -1103,7 +1103,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='26 · 30.11';
+const APPV='27 · 30.11';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
