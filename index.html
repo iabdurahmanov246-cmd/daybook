@@ -144,6 +144,7 @@ input,textarea,select,.doctext,[contenteditable]{-webkit-user-select:text;user-s
 button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{flex:none!important;width:52px;font-size:20px;padding:0}.mic.on{background:var(--out);color:#fff;animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.6}}
 #net{position:fixed;left:12px;max-width:calc(100% - 96px);top:calc(env(safe-area-inset-top) + 12px);z-index:60;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;pointer-events:none}#net[hidden]{display:none}
 .scangrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.scanpg{margin:0;position:relative;background:var(--bg);border-radius:10px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}.scanpg img{max-width:100%;max-height:100%;object-fit:contain}.scanpg figcaption{position:absolute;top:4px;left:6px;font-size:12px;font-weight:700;background:var(--card);border-radius:8px;padding:1px 6px}.scanbt{position:absolute;bottom:4px;left:0;right:0;display:flex;gap:4px;justify-content:center}.scanbt .ic{width:28px!important;min-width:0!important;flex:none;height:28px;min-height:28px;padding:0;font-size:15px;background:var(--card);border-radius:50%;box-shadow:0 1px 3px #0003}
+.dbars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:120px;margin-top:14px;align-items:end;position:relative}.dbar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.dbar i{display:block;width:70%;min-height:2px;background:color-mix(in srgb,var(--mute) 45%,transparent);border-radius:6px 6px 2px 2px}.dbar.now i{background:var(--acc)}.dbar.over i{background:var(--out)}.dbar small{font-size:12px;color:var(--mute)}.dbar.now small{color:var(--ink);font-weight:700}.dv{font-size:11px;color:var(--mute);white-space:nowrap}.meter.over i{background:var(--out)}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -227,10 +228,10 @@ function opts(scope,type,sel){return CATS[scope][type].map(c=>`<option${c===sel?
 function txForm(scope){return `<form class="txf" data-f="tx" data-s="${scope}">
  <div class="seg w"><label><input type="radio" name="type" value="out" checked><span>Расход</span></label><label><input type="radio" name="type" value="in"><span>Доход</span></label></div>
  <div class="add w" style="margin:0"><input name="amt" inputmode="numeric" data-m="1" placeholder="Сумма" required aria-label="Сумма"></div>
- <select name="cat" aria-label="Категория">${opts(scope,'out')}</select>
+ <select class="w" name="cat" aria-label="Категория">${opts(scope,'out')}</select>
  <select name="acc" aria-label="Счёт">${accOpts('cash')}</select>
  <input type="date" name="d" value="${todayIso()}" aria-label="Дата">
- <input name="note" placeholder="Комментарий" aria-label="Комментарий">
+ <input class="w" name="note" placeholder="Комментарий" aria-label="Комментарий">
  <button class="w">Добавить</button></form>`}
 function txList(list,showScope){
  if(!list.length)return '<p class="mute">Записей пока нет.</p>';
@@ -310,6 +311,32 @@ function goalsCard(){
  <details><summary>+ Новая цель</summary><form class="grid2" data-f="goal" style="margin-top:8px"><div class="w"><label>Цель</label><input name="name" required></div>
  <div><label>Сумма, сум</label><input name="target" inputmode="numeric" data-m="1" required></div><div><label>К дате</label><input type="date" name="due"></div>
  <div class="w"><label>Уже накоплено</label><input name="saved" inputmode="numeric" data-m="1" placeholder="0"></div><button class="w">Создать цель</button></form></details></section>`}
+function dailyAllowance(l){
+ const t=todayIso();if(month!==t.slice(0,7))return null;
+ const inc=sum(l.filter(x=>x.s==='personal'),'in');if(!inc)return null;
+ const today=l.filter(x=>x.d===t&&x.type==='out'&&(x.s==='personal'||x.s==='car')).reduce((a,x)=>a+(+x.amt||0),0);
+ const out=sum(l.filter(x=>(x.s==='personal'||x.s==='car')&&x.d<t),'out');
+ const bills=billsState(month).filter(x=>!x.paid).reduce((a,x)=>a+(+x.b.amt||0),0)+((docs.loans&&docs.loans.items)||[]).map(loanInfo).filter(i=>!i.done&&!i.paidThis&&!i.ns).reduce((a,i)=>a+i.pay,0);
+ const [y,mo]=month.split('-').map(Number),last=new Date(y,mo,0).getDate(),daysLeft=last-new Date().getDate()+1;
+ return Math.max(0,(inc-out-bills)/daysLeft)}
+function dayCard(l){
+ const t=todayIso(),cur=month===t.slice(0,7),isOut=x=>x.type==='out'&&(x.s==='personal'||x.s==='car');
+ const byDay={};l.filter(isOut).forEach(x=>byDay[x.d]=(byDay[x.d]||0)+(+x.amt||0));
+ const [y,mo]=month.split('-').map(Number),last=new Date(y,mo,0).getDate(),elapsed=cur?new Date().getDate():last;
+ const total=Object.values(byDay).reduce((a,v)=>a+v,0),avg=elapsed?total/elapsed:0;
+ if(!cur){if(!total)return '';return `<section class="card"><h2>Расходы по дням</h2><div class="money3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>В среднем в день</small><b class="num out">${fmt(avg)}</b></div><div><small>Самый дорогой день</small><b class="num">${(()=>{const e=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];return e?fmt(e[1])+' <small class="mute">'+esc(fD(new Date(e[0]+'T00:00')))+'</small>':'—'})()}</b></div></div></section>`}
+ const today=byDay[t]||0,allow=dailyAllowance(l);
+ const days=[...Array(7)].map((_,i)=>iso(addD(new Date(t+'T00:00'),i-6))),all=[];
+ const AT=allTx().filter(x=>x.d>=days[0]&&x.d<=t&&isOut(x));days.forEach(d=>all.push(AT.filter(x=>x.d===d).reduce((a,x)=>a+(+x.amt||0),0)));
+ const yday=all[5],mx=Math.max(1,...all,allow||0);
+ const left=allow!=null?allow-today:null;
+ const ops=l.filter(x=>x.d===t&&isOut(x)).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ return `<section class="card"><h2>Расходы за день</h2>
+ <div class="money3"><div><small>Сегодня</small><b class="num ${today?'out':''}">${fmt(today)}</b></div><div><small>Вчера</small><b class="num">${fmt(yday)}</b></div><div><small>В среднем</small><b class="num">${fmt(avg)}</b></div></div>
+ ${allow!=null?`<div class="meter${today>allow?' over':''}" style="margin-top:10px" role="img" aria-label="Потрачено ${fmt(today)} из ${fmt(allow)} на сегодня"><i style="width:${allow?Math.min(100,today/allow*100):100}%"></i></div><p style="font-size:14px;margin:6px 0 0">${left>=0?`На сегодня можно ещё <b class="num in">${fmt(left)}</b> из ${fmt(allow)} сум`:`Сегодня перерасход <b class="num out">${fmt(-left)}</b> — дневная норма ${fmt(allow)} сум`}</p>`:'<p class="mute" style="font-size:13px;margin:8px 0 0">Запишите доходы месяца — появится дневная норма трат.</p>'}
+ <div class="dbars" role="img" aria-label="Расходы за последние 7 дней">${days.map((d,i)=>{const v=all[i],dt=new Date(d+'T00:00');return `<div class="dbar${d===t?' now':''}${allow&&v>allow?' over':''}"><span class="dv">${v?(v>=1e6?(v/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+'м':v>=1e3?Math.round(v/1e3)+'к':fmt(v)):''}</span><i style="height:${Math.round(v/mx*100)}%"></i><small>${DS[(dt.getDay()+6)%7]}</small></div>`}).join('')}</div>
+ ${allow?`<p class="mute" style="font-size:12.5px;margin:4px 0 0">Красным — дни, когда потрачено больше нормы</p>`:''}
+ ${ops.length?`<details style="margin-top:6px"><summary>Траты сегодня (${ops.length})</summary>${ops.map(x=>`<div class="tx"><div class="t">${esc(x.cat)}${x.note?`<small>${esc(x.note)}</small>`:''}</div><b class="num out">${fmt(x.amt)}</b></div>`).join('')}</details>`:''}</section>`}
 function freeToSpend(l){
  const t=todayIso();if(month!==t.slice(0,7))return '';
  const inc=sum(l.filter(x=>x.s==='personal'),'in'),out=sum(l.filter(x=>x.s==='personal'||x.s==='car'),'out');
@@ -391,7 +418,7 @@ function limitsCard(l){
  const spent=c=>l.filter(t=>t.s==='personal'&&t.type==='out'&&t.cat===c).reduce((a,t)=>a+(+t.amt||0),0);
  const rows=cats.map(c=>{const s=spent(c),mx=+L[c],p=s/mx,cl=p>=1?'over':p>=.8?'soon':'';return `<div class="lim ${cl}"><div class="row"><span class="sp">${esc(c)}</span><span class="num">${fmt(s)} <span class="mute">из ${fmt(mx)}</span></span><button class="ic" data-a="limdel" data-v="${esc(c)}" aria-label="Убрать лимит">×</button></div><div class="meter"><i style="width:${Math.min(100,p*100)}%"></i></div></div>`}).join('');
  return `<section class="card"><h2>Лимиты на месяц</h2>${rows||'<p class="mute" style="margin-top:0">Задайте сумму на категорию — приложение и бот предупредят при 80% и 100%.</p>'}
- <form class="add" data-f="limit"><select name="cat" aria-label="Категория" style="flex:1.3">${CATS.personal.out.map(c=>`<option>${esc(c)}</option>`).join('')}</select><input name="amt" inputmode="numeric" data-m="1" placeholder="Сумма" aria-label="Лимит"><button>OK</button></form></section>`}
+ <form data-f="limit" style="margin-top:8px"><label>Категория</label><select name="cat" aria-label="Категория">${CATS.personal.out.map(c=>`<option>${esc(c)}</option>`).join('')}</select><label style="margin-top:8px">Лимит в месяц</label><div class="add" style="margin-top:0"><input name="amt" inputmode="numeric" data-m="1" placeholder="Сумма" aria-label="Лимит в месяц"><button>OK</button></div></form></section>`}
 function debtsCard(){
  const D=((docs.debts&&docs.debts.items)||[]),act=D.filter(d=>!d.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),old=D.filter(d=>d.done),t0=todayIso();
  const owe=act.filter(d=>d.dir==='gave').reduce((a,d)=>a+(+d.amt||0),0),iowe=act.filter(d=>d.dir==='took').reduce((a,d)=>a+(+d.amt||0),0);
@@ -562,7 +589,7 @@ function loansCard(){
 function vMoney(){
  const l=allTx().filter(t=>t.d.startsWith(month)),p=l.filter(t=>t.s==='personal');
  return `<h1>Деньги</h1><div class="nav"><button class="g" data-a="mon" data-v="-1" aria-label="Прошлый месяц">‹</button><b>${mLabel(month)}</b><button class="g" data-a="mon" data-v="1" aria-label="Следующий месяц">›</button></div>
- ${inboxCard()}${walletCard()}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}<div class="btns" style="margin-top:10px"><button class="g" data-a="mpdf">📄 PDF-отчёт за месяц</button></div>${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
+ ${inboxCard()}${walletCard()}${dayCard(l)}<section class="card"><h2>Весь месяц</h2>${sum3(l)}${freeToSpend(l)}<div class="btns" style="margin-top:10px"><button class="g" data-a="mpdf">📄 PDF-отчёт за месяц</button></div>${RATE?`<p class="mute" style="margin:8px 0 0;font-size:13px">Курс ЦБ: 1 $ = ${fmt(RATE)} сум</p>`:''}<div style="margin-top:12px">${Object.keys(SCOPE).map(s=>{const x=l.filter(t=>t.s===s),v=sum(x,'in')-sum(x,'out');return `<div class="row" style="min-height:36px"><span class="sp">${SCOPE[s]}</span><b class="num ${v<0?'out':v>0?'in':''}">${v<0?'−':v>0?'+':''}${fmt(Math.abs(v))}</b></div>`}).join('')}</div></section>
  ${payCal()}${incomeCard()}${billsCard()}${loansCard()}${utilCard()}<section class="card"><h2>Добавить: личное</h2>${txForm('personal')}</section>
  ${limitsCard(l)}${goalsCard()}<section class="card"><h2>Личные расходы по категориям</h2>${catBars(p)}</section>${debtsCard()}${compareCard()}
  <section class="card"><h2>Операции</h2>${txList(p)}</section>`}
@@ -1103,7 +1130,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='27 · 30.11';
+const APPV='28 · 01.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
