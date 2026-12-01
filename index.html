@@ -145,6 +145,7 @@ button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{fle
 #net{position:fixed;left:12px;max-width:calc(100% - 96px);top:calc(env(safe-area-inset-top) + 12px);z-index:60;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:7px 14px;border-radius:16px;box-shadow:0 4px 14px #0003;pointer-events:none}#net[hidden]{display:none}
 .scangrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.scanpg{margin:0;position:relative;background:var(--bg);border-radius:10px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}.scanpg img{max-width:100%;max-height:100%;object-fit:contain}.scanpg figcaption{position:absolute;top:4px;left:6px;font-size:12px;font-weight:700;background:var(--card);border-radius:8px;padding:1px 6px}.scanbt{position:absolute;bottom:4px;left:0;right:0;display:flex;gap:4px;justify-content:center}.scanbt .ic{width:28px!important;min-width:0!important;flex:none;height:28px;min-height:28px;padding:0;font-size:15px;background:var(--card);border-radius:50%;box-shadow:0 1px 3px #0003}
 .dbars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:120px;margin-top:14px;align-items:end;position:relative}.dbar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.dbar i{display:block;width:70%;min-height:2px;background:color-mix(in srgb,var(--mute) 45%,transparent);border-radius:6px 6px 2px 2px}.dbar.now i{background:var(--acc)}.dbar.over i{background:var(--out)}.dbar small{font-size:12px;color:var(--mute)}.dbar.now small{color:var(--ink);font-weight:700}.dv{font-size:11px;color:var(--mute);white-space:nowrap}.meter.over i{background:var(--out)}
+#upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:14px 16px;font:inherit;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0004;cursor:pointer}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -1130,7 +1131,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='28 · 01.12';
+const APPV='29 · 01.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -1212,6 +1213,11 @@ else{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&reg)reg.update().catch(()=>{});if(document.hidden&&want)doReload()});
   setInterval(()=>{if(reg)reg.update().catch(()=>{})},30*60e3);
  }
+ const checkVer=()=>{if(!navigator.onLine)return;fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(h=>{const m=h&&h.match(/const APPV='([^']+)'/);if(!m||m[1]===APPV||document.getElementById('upd'))return;
+  const b=document.createElement('button');b.id='upd';b.type='button';b.textContent='Вышла новая версия '+m[1].split(' ')[0]+' — нажмите, чтобы обновить';
+  b.onclick=async()=>{b.textContent='Обновляю…';try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
+  document.body.appendChild(b)}).catch(()=>{})};
+ setTimeout(checkVer,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});setInterval(checkVer,15*60e3);
 }
 }
 </script>
