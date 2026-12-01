@@ -146,6 +146,7 @@ button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{fle
 .scangrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.scanpg{margin:0;position:relative;background:var(--bg);border-radius:10px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}.scanpg img{max-width:100%;max-height:100%;object-fit:contain}.scanpg figcaption{position:absolute;top:4px;left:6px;font-size:12px;font-weight:700;background:var(--card);border-radius:8px;padding:1px 6px}.scanbt{position:absolute;bottom:4px;left:0;right:0;display:flex;gap:4px;justify-content:center}.scanbt .ic{width:28px!important;min-width:0!important;flex:none;height:28px;min-height:28px;padding:0;font-size:15px;background:var(--card);border-radius:50%;box-shadow:0 1px 3px #0003}
 .dbars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:120px;margin-top:14px;align-items:end;position:relative}.dtile{all:unset;box-sizing:border-box;display:block;background:var(--bg);border-radius:12px;padding:8px;cursor:pointer;border:2px solid transparent}.dtile.sel{border-color:var(--acc)}.dtile small{display:block;color:var(--mute)}.dtile:focus-visible,.dbar:focus-visible{outline:2px solid var(--acc)}.dsel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.dbar.sel small{color:var(--acc);font-weight:800}.dbar.sel i{outline:2px solid var(--acc);outline-offset:2px}.dbar{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.dbar i{display:block;width:70%;min-height:2px;background:color-mix(in srgb,var(--mute) 45%,transparent);border-radius:6px 6px 2px 2px}.dbar.now i{background:var(--acc)}.dbar.over i{background:var(--out)}.dbar small{font-size:12px;color:var(--mute)}.dbar.now small{color:var(--ink);font-weight:700}.dv{font-size:11px;color:var(--mute);white-space:nowrap}.meter.over i{background:var(--out)}
 #upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:14px 16px;font:inherit;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0004;cursor:pointer}
+.pastdays{margin:4px 0 16px}.pastdays>summary{padding:12px 4px;font-weight:700}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -390,7 +391,7 @@ function vWeek(){
  const done=counts.reduce((a,c)=>a+c[0],0),all=counts.reduce((a,c)=>a+c[1],0),mx=Math.max(1,...counts.map(c=>c[0]));
  const wtx=allTx().filter(x=>x.d>=iso(ws)&&x.d<=iso(we));
  const al=carAlerts();
- let h=`<h1>Неделя</h1><div class="nav"><button class="g" data-a="wk" data-v="-1" aria-label="Прошлая неделя">‹</button><b>${fD(ws)} – ${fD(we)}</b><button class="g" data-a="wk" data-v="1" aria-label="Следующая неделя">›</button></div>
+ let h=`<h1>Неделя</h1><div class="nav"><button class="g" data-a="wk" data-v="-1" aria-label="Прошлая неделя">‹</button><b>${fD(ws)} – ${fD(we)}</b><button class="g" data-a="wk" data-v="1" aria-label="Следующая неделя">›</button></div><!--TODAY-->
  <section class="card"><div class="hero">${ring(all?done/all:0,104,11)}<div><b style="font-size:20px">${done} из ${all}</b><div class="mute">задач выполнено</div>
  <div class="bars" style="margin-top:10px">${counts.map((c,i)=>`<div><i class="${c[0]?'':'e'}" style="height:${c[0]/mx*70}%"></i>${DS[i]}</div>`).join('')}</div></div></div>${sum3(wtx)}</section>`;
  {const ti=Math.round((new Date(t+'T00:00')-ws)/864e5),di=ti>=0&&ti<7?ti:0;
@@ -400,14 +401,18 @@ function vWeek(){
  {const m0=t.slice(0,7),lim3=iso(addD(new Date(t+'T00:00'),3)),soon=monthEvents(m0).filter(x=>x.k!=='inc'&&!x.paid&&x.d<=lim3);if(soon.length){const tot=soon.reduce((a,x)=>a+x.amt,0);h+=`<section class="card alert"><h2>Скоро платежи</h2>${soon.map(x=>`<div class="row"><span class="sp">${esc(x.name)} · <span class="${x.d<t?'out':'mute'}">${esc(fD(new Date(x.d+'T00:00')))}</span></span><b class="num out">${fmt(x.amt)}</b><button class="g ok" data-a="${x.a}" data-id="${esc(x.id)}" data-m="${m0}" aria-label="Отметить оплаченным: ${esc(x.name)}">✓</button></div>`).join('')}${soon.length>1?`<div class="row" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b class="sp">Итого · ${soon.length} ${soon.length<5?'платежа':'платежей'}</b><span style="text-align:right"><b class="num out">${fmt(tot)} сум</b>${usd(tot)}</span></div>`:''}<p class="mute" style="font-size:13px;margin:8px 0 0">✓ — отметить оплаченным: расход запишется сам.</p><button class="g" data-a="tab" data-v="money" style="margin-top:10px">Календарь платежей</button></section>`}}
  if(INBOX.length)h+=`<section class="card alert"><div class="row"><span class="sp">Во «Входящих»: ${INBOX.length} — из банка или бота</span><button class="g" data-a="tab" data-v="money">Разобрать</button></div></section>`;
  if(al.length)h+=`<section class="card alert"><h2>Машина: пора обслужить</h2>${al.map(x=>`<div class="row"><span class="sp">${esc(x.it.name)}</span><span class="mute">${esc(x.s.txt)}</span></div>`).join('')}<button class="g" data-a="tab" data-v="car" style="margin-top:10px">Открыть</button></section>`;
- w.days.forEach((d,i)=>{const di=iso(addD(ws,i)),r=w.refl[i]||{},c=counts[i];
-  h+=`<section class="card day${di===t?' today':''}"><div class="hd">${ring(c[1]?c[0]/c[1]:0,52,6)}<div><b>${DAYS[i]}</b><span class="mute">${fD(addD(ws,i))} · ${c[0]}/${c[1]}</span></div></div>
+ const dayHtml=i=>{const d=w.days[i],di=iso(addD(ws,i)),r=w.refl[i]||{},c=counts[i];
+  return `<section class="card day${di===t?' today':''}"><div class="hd">${ring(c[1]?c[0]/c[1]:0,52,6)}<div><b>${di===t?'Сегодня · ':''}${DAYS[i]}</b><span class="mute">${fD(addD(ws,i))} · ${c[0]}/${c[1]}</span></div></div>
   ${d.slice().sort((a,b)=>(a.done-b.done)||((a.tm||'99')<(b.tm||'99')?-1:(a.tm||'99')>(b.tm||'99')?1:0)||((a.pr||9)-(b.pr||9))).map(x=>taskRow(x,i,di)).join('')}
   <form class="add" data-f="task" data-d="${i}"><input id="add-${i}" enterkeyhint="done" name="t" placeholder="Новая задача" aria-label="Новая задача на ${DAYS[i]}" autocomplete="off"><button aria-label="Добавить">+</button></form>
   <details${r.n||r.b||r.g?'':''}><summary>Итог дня${r.n||r.b||r.g?' ✓':''}</summary><div class="refl">
   <label for="r${i}n">Заметки</label><textarea id="r${i}n" data-r="${i}" data-k="n">${esc(r.n)}</textarea>
   <label for="r${i}b">Что можно сделать лучше?</label><textarea id="r${i}b" data-r="${i}" data-k="b">${esc(r.b)}</textarea>
-  <label for="r${i}g">За что я благодарен?</label><textarea id="r${i}g" data-r="${i}" data-k="g">${esc(r.g)}</textarea></div></details></section>`});
+  <label for="r${i}g">За что я благодарен?</label><textarea id="r${i}g" data-r="${i}" data-k="g">${esc(r.g)}</textarea></div></details></section>`};
+ const tIdx=Math.round((new Date(t+'T00:00')-ws)/864e5),cur=tIdx>=0&&tIdx<7;
+ if(cur){const past=[...Array(tIdx).keys()];h=h.replace('<!--TODAY-->',dayHtml(tIdx));for(let i=tIdx+1;i<7;i++)h+=dayHtml(i);
+  if(past.length)h+=`<details class="pastdays"><summary>Прошедшие дни недели (${past.length}) · выполнено ${past.reduce((a,i)=>a+counts[i][0],0)} из ${past.reduce((a,i)=>a+counts[i][1],0)}</summary>${past.map(dayHtml).join('')}</details>`}
+ else{h=h.replace('<!--TODAY-->','');for(let i=0;i<7;i++)h+=dayHtml(i)}
  return h}
 
 function mLabel(m){const d=new Date(m+'-01T00:00');const s=d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)}
@@ -1133,7 +1138,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='30 · 01.12';
+const APPV='31 · 01.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
