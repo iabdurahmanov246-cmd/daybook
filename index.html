@@ -103,6 +103,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
 .rule-q{font:800 110px/0.6 Georgia,serif;color:#c9a96e;opacity:.9;height:44px}
 .rule-t{font-size:clamp(34px,9.5vw,58px);line-height:1.12;font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .rule-a{margin:18px 0 0;font-size:clamp(17px,4.6vw,22px);color:#c9a96e;font-weight:600}.rule-t{font-size:clamp(28px,8vw,52px)!important}
+.rule.pic .rule-mid{align-items:center;max-width:720px}.rule-img{max-width:100%;max-height:68vh;border-radius:18px;object-fit:contain;box-shadow:0 12px 40px #0008}
 .rule-line{width:56px;height:3px;background:#c9a96e;border-radius:2px;margin:26px 0 0}
 .rule-bot{max-width:640px;width:100%;margin:0 auto;display:flex;align-items:center;gap:16px}
 .rule-bar{flex:1;height:3px;background:#ffffff1f;border-radius:2px;overflow:hidden}
@@ -558,7 +559,7 @@ const OQ={};let offToast=0,cacheT=0;
 function lsK(k){return 'daybook:'+k+':'+UID}
 function qSave(){try{localStorage.setItem(lsK('q'),JSON.stringify(OQ))}catch(e){}}
 function qLoad(){try{Object.assign(OQ,JSON.parse(localStorage.getItem(lsK('q'))||'{}'))}catch(e){}}
-function cacheSave(){clearTimeout(cacheT);cacheT=setTimeout(()=>{if(!UID||!loaded)return;const o={};for(const k in docs)if(!k.startsWith('d-'))o[k]=docs[k];try{localStorage.setItem(lsK('c'),JSON.stringify(o))}catch(e){}},800)}
+function cacheSave(){clearTimeout(cacheT);cacheT=setTimeout(()=>{if(!UID||!loaded)return;const o={};for(const k in docs)if(!k.startsWith('d-')&&!k.startsWith('g-'))o[k]=docs[k];try{localStorage.setItem(lsK('c'),JSON.stringify(o))}catch(e){}},800)}
 function updNet(){let e=document.getElementById('net');if(!e){e=document.createElement('div');e.id='net';e.setAttribute('role','status');document.body.appendChild(e)}
  const n=Object.keys(OQ).length,off=!navigator.onLine;e.hidden=!(off||n);e.textContent=off?(n?`Нет интернета · ${n} изм. отправлю позже`:'Нет интернета · работаю с копией на телефоне'):`Отправляю изменения (${n})…`}
 function syncDoc(id){if(!OQ[id])return;queues[id]=(queues[id]||Promise.resolve()).then(async()=>{const it=OQ[id];if(!it)return;
@@ -916,16 +917,34 @@ const RULES=[
 {t:'Друг — это одна душа, живущая в двух телах.',a:'Аристотель'},
 {t:'Илм олиш — игна билан қудуқ қазиш. Получать знания — что колодец иглой копать.',a:'Узбекская пословица'}
 ];
-function dailyRule(){
+// ---------- Картинки для приветствия ----------
+const PICS='daybook-pics';
+function galList(){return ((docs.gallery&&docs.gallery.items)||[]).filter(x=>x&&x.id)}
+function galMode(){return (docs.gallery&&docs.gallery.mode)||'mix'}
+let galCache=null;try{galCache=JSON.parse(localStorage.getItem('daybook:gal')||'null')}catch(e){}
+async function picGet(id){try{const c=await caches.open(PICS),r=await c.match('/pic/'+id);return r?await r.text():null}catch(e){return null}}
+async function picPut(id,src){try{const c=await caches.open(PICS);await c.put('/pic/'+id,new Response(src,{headers:{'Content-Type':'text/plain'}}))}catch(e){}}
+async function picsSync(){try{const g=docs.gallery||{items:[],mode:'mix'};localStorage.setItem('daybook:gal',JSON.stringify({items:galList(),mode:galMode()}));const c=await caches.open(PICS);
+ for(const it of galList()){const d=docs['g-'+it.id];if(d&&d.src&&!(await c.match('/pic/'+it.id)))await picPut(it.id,d.src)}
+ const keep=new Set(galList().map(x=>'/pic/'+x.id));for(const k of await c.keys()){if(!keep.has(new URL(k.url).pathname))await c.delete(k)}}catch(e){}}
+async function dailyRule(force){
  if(document.querySelector('.rule'))return;
  const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date('2026-01-01T00:00'))/864e5),q=RULES[((day%RULES.length)+RULES.length)%RULES.length];
- const o=document.createElement('div');o.className='rule';o.setAttribute('role','dialog');o.setAttribute('aria-label','Мысль дня');
- o.innerHTML=`<div class="rule-top"><b>Мысль дня</b><span class="rule-d"></span></div><div class="rule-mid"><div class="rule-q" aria-hidden="true">“</div><p class="rule-t"></p><p class="rule-a"></p><div class="rule-line"></div></div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
- o.querySelector('.rule-t').textContent=q.t;o.querySelector('.rule-a').textContent='— '+q.a;
+ const G=(docs.gallery?{items:galList(),mode:galMode()}:galCache)||{items:[],mode:'mix'},n=(G.items||[]).length,mode=G.mode||'mix';
+ let pic=null;if(n&&mode!=='quotes'&&(mode==='pics'||day%2===0)){const idx=Math.floor(mode==='pics'?day:day/2)%n,it=G.items[(idx+n)%n];pic=(docs['g-'+it.id]&&docs['g-'+it.id].src)||await picGet(it.id)}
+ if(document.querySelector('.rule'))return;
+ const o=document.createElement('div');o.className='rule'+(pic?' pic':'');o.setAttribute('role','dialog');o.setAttribute('aria-label','Мысль дня');
+ o.innerHTML=`<div class="rule-top"><b>Мысль дня</b><span class="rule-d"></span></div><div class="rule-mid">${pic?'<img class="rule-img" alt="Картинка дня">':'<div class="rule-q" aria-hidden="true">“</div><p class="rule-t"></p><p class="rule-a"></p><div class="rule-line"></div>'}</div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
+ if(pic)o.querySelector('.rule-img').src=pic;else{o.querySelector('.rule-t').textContent=q.t;o.querySelector('.rule-a').textContent='— '+q.a}
  const ds=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});o.querySelector('.rule-d').textContent=ds[0].toUpperCase()+ds.slice(1);
  document.body.appendChild(o);
  const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),300)};
  o.querySelector('button').onclick=close;setTimeout(close,7000)}
+function galCard(){const G=galList(),m=galMode();
+ return `<h2 style="margin-top:22px">Приветствие</h2><p class="mute">Картинки с надписями, которые будут показываться при открытии. Сохраните понравившиеся в галерею телефона и добавьте сюда.</p>
+ <div class="seg" role="radiogroup" aria-label="Что показывать" style="margin:8px 0"><button class="${m==='mix'?'on':''}" data-a="galmode" data-v="mix" role="radio" aria-checked="${m==='mix'}">Вперемешку</button><button class="${m==='pics'?'on':''}" data-a="galmode" data-v="pics" role="radio" aria-checked="${m==='pics'}">Только картинки</button><button class="${m==='quotes'?'on':''}" data-a="galmode" data-v="quotes" role="radio" aria-checked="${m==='quotes'}">Только цитаты</button></div>
+ ${G.length?`<div class="scangrid" style="margin:8px 0">${G.map((x,i)=>{const d=docs['g-'+x.id];return `<figure class="scanpg">${d&&d.src?`<img src="${d.src}" alt="Картинка ${i+1}">`:'<span class="mute">…</span>'}<div class="scanbt"><button class="ic" data-a="picdel" data-id="${esc(x.id)}" aria-label="Удалить картинку ${i+1}">×</button></div></figure>`}).join('')}</div>`:''}
+ <div class="btns"><label class="btn g" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">+ Добавить картинки<input type="file" id="galfile" accept="image/*" multiple hidden></label><button class="g" data-a="rulenow">Показать сейчас</button></div>`}
 let ruleAway=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)ruleAway=Date.now();else if(ruleAway&&Date.now()-ruleAway>60000)dailyRule()});
 function render(){
  const tb=document.querySelector('.tabs'),lb=document.getElementById('lockbtn'),ap=document.getElementById('app');
@@ -988,6 +1007,9 @@ document.addEventListener('click',e=>{
  if(A==='utilm'){utilMonth=b.dataset.v;render();return}
  if(A==='forceupd'){toast('Обновляю…');Promise.all([navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))):0,window.caches?caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x)))):0]).finally(()=>location.replace(location.pathname+'?u='+Date.now()));return}
  if(A==='cur'){const x=b.parentNode.previousElementSibling;if(!x)return;const k=curKey(x),u=CURS[k]!=='usd';CURS[k]=u?'usd':'uzs';if(u&&!RATE)toast('Курс $ загружается…');x.inputMode=u?'decimal':'numeric';b.classList.toggle('on',u);b.textContent=(u?'$':'сум')+' ⇄';b.setAttribute('aria-label','Валюта суммы: '+(u?'доллары':'сумы')+', нажмите чтобы сменить');curHint(x);x.focus();return}
+ if(A==='galmode'){const G=clone(docs.gallery)||{items:[]};G.mode=b.dataset.v;put('gallery',G);picsSync();return}
+ if(A==='picdel'){const G=clone(docs.gallery)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('gallery',G);delDoc('g-'+id);caches.open(PICS).then(c=>c.delete('/pic/'+id)).catch(()=>{});picsSync();toast('Картинка удалена');return}
+ if(A==='rulenow'){dailyRule(true);return}
  if(A==='selday'){selDay=b.dataset.v;render();return}
  if(A==='scanmode'){scanS.mode=b.dataset.v;render();return}
  if(A==='scanrot'){const p=scanS.pages[+b.dataset.i];if(p){p.rot=(p.rot+90)%360;render()}return}
@@ -1125,6 +1147,10 @@ document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.datase
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
+ if(t.id==='galfile'&&t.files.length){const fs=[...t.files];t.value='';toast('Добавляю…');const G=clone(docs.gallery)||{items:[],mode:'mix'};G.items=G.items||[];let k=0;
+  for(const f of fs){try{const im=await loadImg(f),sc=Math.min(1,1080/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   const src=c.toDataURL('image/jpeg',.78),id=uid();put('g-'+id,{src,at:Date.now()});await picPut(id,src);G.items.push({id});k++}catch(e){}}
+  put('gallery',G);picsSync();toast(k?'Добавлено картинок: '+k:'Не удалось открыть картинки');return}
  if((t.id==='scancam'||t.id==='scangal')&&t.files.length){const fs=[...t.files];t.value='';scanAdd(fs);return}
  if(t.id==='restorefile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o||o.app!=='daybook'||typeof o.docs!=='object')throw 0;restoreData=o.docs;render()}catch(e){toast('Это не файл копии Daybook')}t.value='';return}
  if(t.id!=='dfile'||!t.files[0])return;const f=t.files[0];
@@ -1138,7 +1164,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='31 · 01.12';
+const APPV='33 · 02.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
@@ -1152,7 +1178,7 @@ async function loadAll(){
  if(!loaded){qLoad();try{const c=JSON.parse(localStorage.getItem(lsK('c'))||'null');if(c){for(const k in OQ){if(OQ[k].del)delete c[k];else c[k]=OQ[k].data}docs=c;loaded=true;refresh()}}catch(e){}}
  let d,ib;try{[d,ib]=await Promise.all([SB.from('daybook_docs').select('id,data'),SB.from('daybook_inbox').select('*').order('created_at',{ascending:false})])}catch(e){d={error:e}}
  updNet();if(d.error){if(!loaded)toast('Нет связи с базой — проверьте интернет');if(!RATE){RATE=+localStorage.getItem('daybook:rate')||null}return}
- const n={};(d.data||[]).forEach(r=>{n[r.id]=r.data});for(const k in OQ){if(OQ[k].del)delete n[k];else n[k]=OQ[k].data}docs=n;INBOX=(ib&&ib.data)||[];loaded=true;cacheSave();refresh();flushQ();if(!RATE)fn('rate').then(r=>{if(r&&r.rate){RATE=+r.rate;try{localStorage.setItem('daybook:rate',RATE)}catch(e){}refresh()}else if(!RATE){RATE=+localStorage.getItem('daybook:rate')||null;if(RATE)refresh()}})}
+ const n={};(d.data||[]).forEach(r=>{n[r.id]=r.data});for(const k in OQ){if(OQ[k].del)delete n[k];else n[k]=OQ[k].data}docs=n;INBOX=(ib&&ib.data)||[];loaded=true;cacheSave();refresh();flushQ();picsSync();if(!RATE)fn('rate').then(r=>{if(r&&r.rate){RATE=+r.rate;try{localStorage.setItem('daybook:rate',RATE)}catch(e){}refresh()}else if(!RATE){RATE=+localStorage.getItem('daybook:rate')||null;if(RATE)refresh()}})}
 function subscribe(){
  if(chan)SB.removeChannel(chan);
  chan=SB.channel('daybook-'+UID)
@@ -1171,7 +1197,7 @@ function authView(){
  ${up?'':'<button type="button" class="ic" style="width:100%;font-size:15px;color:var(--acc)" data-a="forgotpass">Забыли пароль?</button>'}
  ${authMsg?`<p class="mute" role="status">${esc(authMsg)}</p>`:''}</form></div>`}
 function openSec(){secOpen=true;tgSt=null;tgLink=null;render();scrollTo(0,0);fn('status').then(r=>{tgSt=r;if(secOpen)render()})}
-function accCard(){let h=`<h2 style="margin-top:22px">Резервная копия</h2><p class="mute">Все данные одним файлом. Копия также приходит в Telegram 1-го числа каждого месяца.</p><div class="btns"><button class="g" data-a="dlbackup">Скачать копию</button><label class="btn g" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Восстановить из файла<input type="file" id="restorefile" accept=".json,application/json" hidden></label></div>${restoreData?`<div class="card alert" style="margin:10px 0 0"><b>Восстановить ${Object.keys(restoreData).length} записей из файла?</b><p class="mute" style="margin:6px 0">Совпадающие записи заменятся данными из копии, остальные не изменятся.</p><div class="btns" style="margin-top:0"><button data-a="restorego">Восстановить</button><button class="g" data-a="restorecancel">Отмена</button></div></div>`:''}`;
+function accCard(){let h=galCard()+`<h2 style="margin-top:22px">Резервная копия</h2><p class="mute">Все данные одним файлом. Копия также приходит в Telegram 1-го числа каждого месяца.</p><div class="btns"><button class="g" data-a="dlbackup">Скачать копию</button><label class="btn g" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer">Восстановить из файла<input type="file" id="restorefile" accept=".json,application/json" hidden></label></div>${restoreData?`<div class="card alert" style="margin:10px 0 0"><b>Восстановить ${Object.keys(restoreData).length} записей из файла?</b><p class="mute" style="margin:6px 0">Совпадающие записи заменятся данными из копии, остальные не изменятся.</p><div class="btns" style="margin-top:0"><button data-a="restorego">Восстановить</button><button class="g" data-a="restorecancel">Отмена</button></div></div>`:''}`;
  return h+`<h2 style="margin-top:22px">Аккаунт</h2><button class="g" data-a="logout">Выйти из аккаунта</button><p class="mute" style="font-size:13px;margin-bottom:6px">Версия приложения: ${APPV} · ${esc(location.host)}</p><button class="g" data-a="forceupd">Обновить приложение</button>`}
 function tgCard(){
  let h=`<h2 style="margin-top:22px">Telegram-бот</h2>`;

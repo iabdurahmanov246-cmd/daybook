@@ -1,6 +1,6 @@
 // Daybook: офлайн-кэш оболочки приложения и библиотек; данные хранятся в localStorage и синхронизируются с базой.
 // Если сеть обрывает соединение или отвечает дольше 4 секунд, приложение открывается из кэша.
-const CACHE='daybook-v31';
+const CACHE='daybook-v33';
 const SC=self.registration?self.registration.scope:'/';const R=p=>new URL(p,SC).href;
 const SHELL=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png'].map(R);
 const LIBS=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
@@ -10,7 +10,7 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(async c=
 }));self.skipWaiting()});
 // Старые кэши удаляем только после того, как новый полностью собран; библиотеки переносим, если не скачались заново
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{const keep=await caches.open(CACHE);
- for(const k of await caches.keys()){if(k===CACHE)continue;const old=await caches.open(k);
+ for(const k of await caches.keys()){if(k===CACHE||k.startsWith('daybook-pics'))continue;const old=await caches.open(k);
   for(const req of await old.keys()){if(!(await keep.match(req))){const r=await old.match(req);if(r)await keep.put(req,r)}}
   await caches.delete(k)}
  await self.clients.claim()})())});
