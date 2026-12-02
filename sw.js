@@ -1,6 +1,6 @@
 // Daybook: офлайн-кэш оболочки приложения и библиотек; данные хранятся в localStorage и синхронизируются с базой.
 // Если сеть обрывает соединение или отвечает дольше 4 секунд, приложение открывается из кэша.
-const CACHE='daybook-v33';
+const CACHE='daybook-v34';
 const SC=self.registration?self.registration.scope:'/';const R=p=>new URL(p,SC).href;
 const SHELL=['./','index.html','manifest.webmanifest','icon.svg','icon-192.png'].map(R);
 const LIBS=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
