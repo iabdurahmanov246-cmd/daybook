@@ -1170,7 +1170,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='34 · 02.12';
+const APPV='35 · 03.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
