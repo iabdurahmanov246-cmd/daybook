@@ -1,6 +1,6 @@
 // Daybook: офлайн-кэш оболочки приложения и библиотек; данные хранятся в localStorage и синхронизируются с базой.
 // Если сеть обрывает соединение или отвечает дольше 4 секунд, приложение открывается из кэша.
-const CACHE='daybook-v36';
+const CACHE='daybook-v37';
 const SC=self.registration?self.registration.scope:'/';const R=p=>new URL(p,SC).href;
 const PAGE=R('./');
 const SHELL=['manifest.webmanifest','icon.svg','icon-192.png'].map(R);

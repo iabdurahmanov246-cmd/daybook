@@ -708,7 +708,8 @@ function aiCard(){const S=aiS;
  return `<div class="aibox"><h3 style="margin:14px 0 8px">✨ ИИ-редактор</h3>
  <div class="chips" role="radiogroup" aria-label="Что сделать">${AIM.map(([k,l])=>`<button class="${S.mode===k?'on':''}" data-a="aimode" data-v="${k}" role="radio" aria-checked="${S.mode===k}">${l}</button>`).join('')}</div>
  <input id="aiinstr" data-ai="instr" value="${esc(S.instr)}" placeholder="Своё указание, необязательно: «добавь пункт о штрафе»" aria-label="Своё указание" style="margin-top:8px">
- <button data-a="airun" ${S.busy?'disabled':''} style="margin-top:8px;width:100%">${S.busy?'Редактирую… это займёт до минуты':'Отредактировать текст'}</button>
+ <button data-a="aiclaude" style="margin-top:8px;width:100%">Открыть в Claude — без ключа</button>
+ <button class="g" data-a="airun" ${S.busy?'disabled':''} style="margin-top:8px;width:100%">${S.busy?'Редактирую… это займёт до минуты':'Отредактировать прямо здесь (нужен ключ API)'}</button>
  ${S.err==='nokey'?`<div class="card alert" style="margin:10px 0 0"><b>Нужен ключ Claude API</b><ol style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Откройте <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API keys</a>, пополните баланс от $5 и нажмите «Create key».</li><li>Откройте <a href="https://supabase.com/dashboard/project/oachhmkfqwbgoooximyl/functions/secrets" target="_blank" rel="noopener">секреты Supabase</a>, добавьте имя <b>ANTHROPIC_API_KEY</b> и вставьте ключ.</li><li>Нажмите «Отредактировать текст» ещё раз.</li></ol></div>`:''}
  ${S.res?`<div class="airesult"><div class="row"><b class="sp">Готово — проверьте</b></div>${S.res.changes&&S.res.changes.length?`<ul class="aichg">${S.res.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}<div class="aiprev">${esc(S.res.text)}</div>
  <div class="btns"><button data-a="aiaccept">Принять</button><button class="g" data-a="aireject">Отклонить</button></div></div>`:''}
@@ -1030,6 +1031,12 @@ document.addEventListener('click',e=>{
  if(A==='picdel'){const G=clone(docs.gallery)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('gallery',G);delDoc('g-'+id);caches.open(PICS).then(c=>c.delete('/pic/'+id)).catch(()=>{});picsSync();toast('Картинка удалена');return}
  if(A==='rulenow'){dailyRule(true);return}
  if(A==='aimode'){aiS.mode=b.dataset.v;render();return}
+ if(A==='aiclaude'){const tx=(docS.text||'').trim();if(!tx){toast('Сначала загрузите файл или вставьте текст');return}
+  const lbl=(AIM.find(x=>x[0]===aiS.mode)||AIM[0])[1];
+  const pr=`Отредактируй документ. Задача: ${lbl}.${aiS.instr?' Дополнительно: '+aiS.instr+'.':''} Сохраняй язык и алфавит документа (если задача не про перевод), не выдумывай имена, номера, даты и суммы — сомнительное укажи отдельно. Верни готовый текст и, если можно, файл Word.\n\n${tx}`;
+  const url='https://claude.ai/new?q='+encodeURIComponent(pr);
+  if(url.length<7000){window.open(url,'_blank');return}
+  (navigator.clipboard?navigator.clipboard.writeText(pr):Promise.reject()).then(()=>{toast('Текст скопирован — вставьте его в Claude');window.open('https://claude.ai/new','_blank')}).catch(()=>toast('Не удалось скопировать — нажмите «Копировать»'));return}
  if(A==='airun'){if(aiS.busy)return;const tx=(docS.text||'').trim();if(!tx){toast('Сначала загрузите файл или вставьте текст');return}
   aiS.busy=true;aiS.err='';aiS.res=null;render();
   fn('aiedit',{text:tx,mode:aiS.mode,instr:aiS.instr}).then(r=>{aiS.busy=false;if(r&&r.text){aiS.res=r}else if(r&&r.error==='no_key'){aiS.err='nokey'}else{toast(r&&r.error==='auth'?'Войдите заново':'Не получилось: '+((r&&(r.detail||r.error))||'нет связи'))}render()});return}
@@ -1190,7 +1197,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='36 · 03.12';
+const APPV='37 · 03.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
