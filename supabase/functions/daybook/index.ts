@@ -597,7 +597,7 @@ Deno.serve(async (req) => {
     if (a === "status") {
       let bot = null;
       if (TOKEN) { try { bot = (await tg("getMe")).result?.username ?? null; } catch { /* */ } }
-      return j({ token: !!TOKEN, bot, linked: !!row.chat_id, push_url: pushUrl(row.push_key) });
+      return j({ token: !!TOKEN, bot, linked: !!row.chat_id, push_url: pushUrl(row.push_key), ai: !!Deno.env.get("ANTHROPIC_API_KEY") });
     }
     if (a === "link") {
       if (!TOKEN) return j({ error: "no_token" });
@@ -631,6 +631,48 @@ Deno.serve(async (req) => {
       const docs = await loadDocs(user.id);
       await sendBackup(user.id, row.chat_id, docs, "🗂 Резервная копия Daybook. Восстановить: приложение → замок → «Восстановить из файла».");
       return j({ ok: true });
+    }
+    if (a === "aiedit") {
+      const KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+      if (!KEY) return j({ error: "no_key" });
+      const text = String(body.text ?? "").slice(0, 40000);
+      if (!text.trim()) return j({ error: "empty" });
+      const MODES: Record<string, string> = {
+        fix: "Исправь орфографию, пунктуацию, опечатки и смешение алфавитов. Смысл, структуру и формулировки не меняй без необходимости.",
+        formal: "Отредактируй в официально-деловом стиле: исправь ошибки, убери повторы и дубли, выстрои логичную структуру с нумерованными пунктами.",
+        order: "Оформи как приказ (буйруқ): заголовок, строка для даты и номера, тема «…тўғрисида», вступление «…мақсадида», «БУЮРАМАН:», нумерованные пункты с исполнителями и сроками, пункт о контроле исполнения, подпись руководителя.",
+        act: "Оформи как акт (далолатнома): заголовок, дата и место, состав комиссии, что установлено, выводы, подписи.",
+        letter: "Оформи как официальное письмо (хат): адресат, исходящий номер и дата, тема, обращение, основной текст, вежливое завершение, подпись.",
+        protocol: "Оформи как протокол (баённома) совещания: дата, место, присутствовали, повестка, слушали, выступили, решили, подписи председателя и секретаря.",
+        cyr: "Перепиши текст узбекской кириллицей, исправив ошибки. Язык не меняй.",
+        lat: "Перепиши текст узбекской латиницей (официальный алфавит 1995 г. с oʻ, gʻ, sh, ch), исправив ошибки. Язык не меняй.",
+        ru: "Переведи текст на русский язык в официально-деловом стиле.",
+        uz: "Переведи текст на узбекский язык (кириллица) в официально-деловом стиле.",
+      };
+      const task = MODES[String(body.mode)] ?? MODES.fix;
+      const extra = String(body.instr ?? "").slice(0, 1000);
+      const sys = "Ты — опытный редактор официальных документов в Узбекистане (приказы, акты, письма, протоколы, справки). Документы на узбекском (кириллица или латиница) и русском. " +
+        "Если задача не про перевод или смену алфавита — сохраняй язык документа и приводи его к одному алфавиту (преобладающему в тексте). " +
+        "Не выдумывай факты: имена, должности, номера, даты, суммы, госномера и реквизиты переноси как есть; где нужны данные, которых нет, ставь прочерк «____». Если видишь вероятную ошибку в дате или числе — не меняй её, а укажи в списке изменений. " +
+        "Текст оформляй простым текстом: абзацы через пустую строку, пункты «1.», подпункты «– », таблицы — строками со столбцами через « | ». " +
+        "Ответь ТОЛЬКО JSON без пояснений: {\"text\": \"полный готовый текст документа\", \"changes\": [\"кратко по-русски, что исправлено или на что обратить внимание\"]}.";
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-5-5",
+          max_tokens: 12000,
+          system: sys,
+          messages: [{ role: "user", content: `Задача: ${task}${extra ? "\nДополнительно: " + extra : ""}\n\n<document>\n${text}\n</document>` }],
+        }),
+      });
+      const o = await r.json().catch(() => ({}));
+      if (!r.ok) return j({ error: "api", detail: o?.error?.message ?? String(r.status) });
+      const out = (o.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+      let res: any = null;
+      try { res = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch { /* не JSON */ }
+      if (!res?.text) return j({ text: out.trim(), changes: [] });
+      return j({ text: String(res.text), changes: Array.isArray(res.changes) ? res.changes.slice(0, 30).map(String) : [] });
     }
     if (a === "reset") {
       if (!TOKEN) return j({ error: "no_token" });

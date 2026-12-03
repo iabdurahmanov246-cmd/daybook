@@ -154,6 +154,7 @@ button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{fle
 .dbars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:120px;margin-top:14px;align-items:end;position:relative}.dtile{all:unset;box-sizing:border-box;display:block;background:var(--bg);border-radius:12px;padding:8px;cursor:pointer;border:2px solid transparent}.dtile.sel{border-color:var(--acc)}.dtile small{display:block;color:var(--mute)}.dtile:focus-visible,.dbar:focus-visible{outline:2px solid var(--acc)}.dsel{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.dbar.sel small{color:var(--acc);font-weight:800}.dbar.sel i{outline:2px solid var(--acc);outline-offset:2px}.dbar{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}.dbar i{display:block;width:70%;min-height:2px;background:color-mix(in srgb,var(--mute) 45%,transparent);border-radius:6px 6px 2px 2px}.dbar.now i{background:var(--acc)}.dbar.over i{background:var(--out)}.dbar small{font-size:12px;color:var(--mute)}.dbar.now small{color:var(--ink);font-weight:700}.dv{font-size:11px;color:var(--mute);white-space:nowrap}.meter.over i{background:var(--out)}
 #upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:14px 16px;font:inherit;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0004;cursor:pointer}
 .pastdays{margin:4px 0 16px}.pastdays>summary{padding:12px 4px;font-weight:700}
+.aibox{border-top:1px solid var(--line);margin-top:14px}.airesult{margin-top:12px;padding:12px;border:2px solid var(--acc);border-radius:14px}.aichg{margin:6px 0 8px;padding-left:20px;font-size:14px;color:var(--mute);line-height:1.5}.aiprev{white-space:pre-wrap;font-size:15px;line-height:1.5;max-height:50vh;overflow:auto;background:var(--bg);border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -700,13 +701,25 @@ function monthPdfText(){
  const ev=monthEvents(month).filter(x=>x.k!=='inc');if(ev.length){L.push('Платежи месяца:');ev.forEach(x=>L.push(`   ${x.d.slice(8)}.${x.d.slice(5,7)}  ${x.name} — ${fmt(x.amt)} сум  ${x.paid?'(оплачено)':'(не оплачено)'}`));L.push('')}
  if(l.length){L.push('Операции:');l.forEach(x=>L.push(`   ${x.d.slice(8)}.${x.d.slice(5,7)}  ${x.type==='in'?'+':'−'}${fmt(x.amt)}  ${x.cat}${x.note?' · '+x.note:''}  [${SCOPE[x.s]||''}]`))}
  L.push('',`Сформировано в Daybook ${new Date().toLocaleDateString('ru-RU')}`);return L.join('\n')}
+// ---------- ИИ-редактор документов ----------
+const aiS={mode:'fix',instr:'',busy:false,res:null,prev:null,err:''};
+const AIM=[['fix','Исправить ошибки'],['formal','Деловой стиль'],['order','Оформить приказ'],['act','Оформить акт'],['letter','Оформить письмо'],['protocol','Оформить протокол'],['cyr','В кириллицу'],['lat','В латиницу'],['ru','Перевести на русский'],['uz','Перевести на узбекский']];
+function aiCard(){const S=aiS;
+ return `<div class="aibox"><h3 style="margin:14px 0 8px">✨ ИИ-редактор</h3>
+ <div class="chips" role="radiogroup" aria-label="Что сделать">${AIM.map(([k,l])=>`<button class="${S.mode===k?'on':''}" data-a="aimode" data-v="${k}" role="radio" aria-checked="${S.mode===k}">${l}</button>`).join('')}</div>
+ <input id="aiinstr" data-ai="instr" value="${esc(S.instr)}" placeholder="Своё указание, необязательно: «добавь пункт о штрафе»" aria-label="Своё указание" style="margin-top:8px">
+ <button data-a="airun" ${S.busy?'disabled':''} style="margin-top:8px;width:100%">${S.busy?'Редактирую… это займёт до минуты':'Отредактировать текст'}</button>
+ ${S.err==='nokey'?`<div class="card alert" style="margin:10px 0 0"><b>Нужен ключ Claude API</b><ol style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Откройте <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API keys</a>, пополните баланс от $5 и нажмите «Create key».</li><li>Откройте <a href="https://supabase.com/dashboard/project/oachhmkfqwbgoooximyl/functions/secrets" target="_blank" rel="noopener">секреты Supabase</a>, добавьте имя <b>ANTHROPIC_API_KEY</b> и вставьте ключ.</li><li>Нажмите «Отредактировать текст» ещё раз.</li></ol></div>`:''}
+ ${S.res?`<div class="airesult"><div class="row"><b class="sp">Готово — проверьте</b></div>${S.res.changes&&S.res.changes.length?`<ul class="aichg">${S.res.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}<div class="aiprev">${esc(S.res.text)}</div>
+ <div class="btns"><button data-a="aiaccept">Принять</button><button class="g" data-a="aireject">Отклонить</button></div></div>`:''}
+ ${S.prev!=null&&!S.res?`<button class="g" data-a="aiundo" style="margin-top:8px">↶ Вернуть текст до правки</button>`:''}</div>`}
 function vDocs(){
  const S=docS,saved=Object.keys(docs).filter(k=>k.startsWith('d-')).map(k=>({id:k,...docs[k]})).sort((a,b)=>(b.ts||0)-(a.ts||0));
  return `<h1>Документы</h1>${scanCard()}<section class="card"><label class="file"><input type="file" id="dfile" accept=".docx,.pdf,application/pdf,.txt">Загрузить файл: PDF, Word (.docx) или .txt</label>
  ${S.fileName?`<p class="mute" style="margin:0 0 8px">Файл: ${esc(S.fileName)}</p>`:''}
- <div class="stack2"><input id="dtitle" data-ds="title" placeholder="Название документа" value="${esc(S.title||'')}" aria-label="Название"><textarea id="dtext" class="doctext" data-ds="text" placeholder="Текст документа…" aria-label="Текст">${esc(S.text)}</textarea></div>
+ <div class="stack2"><input id="dtitle" data-ds="title" placeholder="Название документа" value="${esc(S.title||'')}" aria-label="Название"><textarea id="dtext" class="doctext" data-ds="text" placeholder="Текст документа…" aria-label="Текст">${esc(S.text)}</textarea></div>${aiCard()}
  <div class="btns"><button data-a="dsave" data-k="text">Сохранить</button><button class="g" data-a="dcopy" data-k="text">Копировать</button><button class="g" data-a="ddl" data-k="text" data-f="pdf">Скачать PDF</button><button class="g" data-a="ddl" data-k="text">Скачать Word</button><button class="g" data-a="dnew">Новый</button></div>
- <p class="mute" style="margin-bottom:0">Проверить ошибки или написать письмо, акт, протокол можно в Claude — потом вставьте текст сюда и сохраните.</p></section>
+ <p class="mute" style="margin-bottom:0">Загрузите Word, PDF или вставьте текст — ИИ-редактор исправит ошибки или оформит документ. Результат можно скачать в Word или PDF.</p></section>
  <section class="card"><h2>Мои документы</h2>${saved.length?saved.map(d=>`<div class="tx"><div class="t">${esc(d.title)}<small>${esc(new Date(d.ts||0).toLocaleDateString('ru-RU'))}</small></div><button class="g" data-a="dopen" data-id="${esc(d.id)}">Открыть</button><button class="ic" data-a="ddel" data-id="${esc(d.id)}" aria-label="Удалить">×</button></div>`).join(''):'<p class="mute">Сохранённых документов пока нет.</p>'}</section>`}
 
 async function docxText(buf){
@@ -960,7 +973,7 @@ function render(){
  tb.hidden=false;lb.hidden=secOpen;
  const a=document.activeElement,fid=a&&a.id;
  const app=document.getElementById('app');
- const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||x.dataset.scan!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
+ const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||x.dataset.scan!==undefined||x.dataset.ai!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
  const op=[...app.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):''));
  app.innerHTML=(secOpen?secCard():'')+(tab==='week'?vWeek:tab==='money'?vMoney:tab==='car'?vCar:tab==='docs'?vDocs:vProj)();
  app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
@@ -1016,6 +1029,13 @@ document.addEventListener('click',e=>{
  if(A==='galmode'){const G=clone(docs.gallery)||{items:[]};G.mode=b.dataset.v;put('gallery',G);picsSync();return}
  if(A==='picdel'){const G=clone(docs.gallery)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('gallery',G);delDoc('g-'+id);caches.open(PICS).then(c=>c.delete('/pic/'+id)).catch(()=>{});picsSync();toast('Картинка удалена');return}
  if(A==='rulenow'){dailyRule(true);return}
+ if(A==='aimode'){aiS.mode=b.dataset.v;render();return}
+ if(A==='airun'){if(aiS.busy)return;const tx=(docS.text||'').trim();if(!tx){toast('Сначала загрузите файл или вставьте текст');return}
+  aiS.busy=true;aiS.err='';aiS.res=null;render();
+  fn('aiedit',{text:tx,mode:aiS.mode,instr:aiS.instr}).then(r=>{aiS.busy=false;if(r&&r.text){aiS.res=r}else if(r&&r.error==='no_key'){aiS.err='nokey'}else{toast(r&&r.error==='auth'?'Войдите заново':'Не получилось: '+((r&&(r.detail||r.error))||'нет связи'))}render()});return}
+ if(A==='aiaccept'){if(!aiS.res)return;aiS.prev=docS.text;docS.text=aiS.res.text;aiS.res=null;render();toast('Текст обновлён — не забудьте «Сохранить»');return}
+ if(A==='aireject'){aiS.res=null;render();return}
+ if(A==='aiundo'){if(aiS.prev==null)return;docS.text=aiS.prev;aiS.prev=null;render();toast('Вернул исходный текст');return}
  if(A==='selday'){selDay=b.dataset.v;render();return}
  if(A==='scanmode'){scanS.mode=b.dataset.v;render();return}
  if(A==='scanrot'){const p=scanS.pages[+b.dataset.i];if(p){p.rot=(p.rot+90)%360;render()}return}
@@ -1150,7 +1170,7 @@ function fmtInput(t,keepCaret){if(!t||t.tagName!=='INPUT'||t.type==='password'||
  const f=int.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+dec;if(f===raw)return;t.value=f;
  if(keepCaret){let c=0,i=0;while(i<f.length&&c<before){if(/[\d,]/.test(f[i]))c++;i++}try{t.setSelectionRange(i,i)}catch(e){}}}
 document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.dataset&&e.target.dataset.m)curHint(e.target)},true);
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ai){aiS[t.dataset.ai]=t.value}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
  if(t.id==='galfile'&&t.files.length){const fs=[...t.files];t.value='';toast('Добавляю…');const G=clone(docs.gallery)||{items:[],mode:'mix'};G.items=G.items||[];let k=0;
@@ -1170,7 +1190,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='35 · 03.12';
+const APPV='36 · 03.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
