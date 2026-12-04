@@ -106,6 +106,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;
  background:radial-gradient(60% 40% at 85% 90%,rgba(255,255,255,.55),transparent 70%),radial-gradient(70% 50% at 10% 0%,rgba(255,255,255,.6),transparent 70%),repeating-radial-gradient(circle at 30% 40%,rgba(0,0,0,.018) 0 2px,transparent 2px 5px),var(--qbg)}
 .qcard .rule-t{color:#1f2620;font-size:clamp(22px,6vw,34px)!important;font-weight:700;line-height:1.2;letter-spacing:-.03em;text-wrap:balance;margin:0;position:relative;z-index:1}
 .qcard .rule-a{color:#7a5a2e;font-size:clamp(15px,4.2vw,19px);margin:14px 0 0;position:relative;z-index:1}
+.qcard .rule-a.aff{color:#3a4a3c;font-weight:500;font-size:clamp(16px,4.4vw,20px);line-height:1.45;max-width:85%}
 .qe{position:absolute;right:-4%;bottom:-6%;font-size:clamp(130px,42vw,230px);line-height:1;filter:saturate(.9) drop-shadow(0 8px 14px rgba(0,0,0,.18));opacity:.95;transform:rotate(-8deg)}
 .qc0{--qbg:#f3ead8}.qc1{--qbg:#e8efe4}.qc2{--qbg:#f4e4dc}.qc3{--qbg:#e3ebf2}.qc4{--qbg:#efe6f1}.qc5{--qbg:#f6efcf}
 .rule.pic .rule-mid{align-items:center;max-width:720px}.rule-img{max-width:100%;max-height:68vh;border-radius:18px;object-fit:contain;box-shadow:0 12px 40px #0008}
@@ -936,6 +937,14 @@ const RULES=[
 {t:'Друг — это одна душа, живущая в двух телах.',a:'Аристотель',e:'💞'},
 {t:'Илм олиш — игна билан қудуқ қазиш. Получать знания — что колодец иглой копать.',a:'Узбекская пословица',e:'🪡'}
 ];
+const AFF=[
+{t:'«Отменяю»',d:'Поймали тревожную мысль или начали себя накручивать? Скажите «отменяю» — и не продолжайте этот сценарий.',e:'✋'},
+{t:'«Я выбираю»',d:'Хотеть можно годами, а выбор — уже действие. Говорите «я выбираю» вместо «я хочу».',e:'🎯'},
+{t:'«Мир обо всём позаботится»',d:'Что-то идёт не по плану? Сделайте своё, а то, что от вас не зависит, отпустите.',e:'🌍'},
+{t:'«Я отпускаю»',d:'Старые обиды, люди и истории забирают силы. Отпустите — коротко и честно.',e:'🕊️'},
+{t:'«Мне всегда везёт»',d:'Настройтесь замечать удачу — и подтверждений вокруг станет больше.',e:'🍀'},
+{t:'«Я возвращаю свою энергию»',d:'Чувствуете упадок? Заберите силы из обид, незавершённых дел и чужих ожиданий.',e:'🔋'},
+{t:'«Ответы вокруг меня»',d:'Нужен ответ — остановитесь и понаблюдайте: кто пишет, что происходит, какие слова звучат.',e:'👁️'}];
 // ---------- Картинки для приветствия ----------
 const PICS='daybook-pics';
 function galList(){return ((docs.gallery&&docs.gallery.items)||[]).filter(x=>x&&x.id)}
@@ -948,13 +957,13 @@ async function picsSync(){try{const g=docs.gallery||{items:[],mode:'mix'};localS
  const keep=new Set(galList().map(x=>'/pic/'+x.id));for(const k of await c.keys()){if(!keep.has(new URL(k.url).pathname))await c.delete(k)}}catch(e){}}
 async function dailyRule(force){
  if(document.querySelector('.rule'))return;
- const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date('2026-01-01T00:00'))/864e5),q=RULES[((day%RULES.length)+RULES.length)%RULES.length];
+ const t=todayIso(),day=Math.floor((new Date(t+'T00:00')-new Date('2026-01-01T00:00'))/864e5),isAff=day%3===1,q=isAff?AFF[Math.floor(day/3)%AFF.length]:RULES[((day%RULES.length)+RULES.length)%RULES.length];
  const G=(docs.gallery?{items:galList(),mode:galMode()}:galCache)||{items:[],mode:'mix'},n=(G.items||[]).length,mode=G.mode||'mix';
  let pic=null;if(n&&mode!=='quotes'&&(mode==='pics'||day%2===0)){const idx=Math.floor(mode==='pics'?day:day/2)%n,it=G.items[(idx+n)%n];pic=(docs['g-'+it.id]&&docs['g-'+it.id].src)||await picGet(it.id)}
  if(document.querySelector('.rule'))return;
  const o=document.createElement('div');o.className='rule'+(pic?' pic':'');o.setAttribute('role','dialog');o.setAttribute('aria-label','Мысль дня');
- o.innerHTML=`<div class="rule-top"><b>Мысль дня</b><span class="rule-d"></span></div><div class="rule-mid">${pic?'<img class="rule-img" alt="Картинка дня">':`<figure class="qcard qc${((day%6)+6)%6}"><p class="rule-t"></p><p class="rule-a"></p><span class="qe" aria-hidden="true"></span></figure>`}</div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
- if(pic)o.querySelector('.rule-img').src=pic;else{o.querySelector('.rule-t').textContent=q.t;o.querySelector('.rule-a').textContent='— '+q.a;o.querySelector('.qe').textContent=q.e||'✨'}
+ o.innerHTML=`<div class="rule-top"><b>${!pic&&isAff?'Фраза дня':'Мысль дня'}</b><span class="rule-d"></span></div><div class="rule-mid">${pic?'<img class="rule-img" alt="Картинка дня">':`<figure class="qcard qc${((day%6)+6)%6}"><p class="rule-t"></p><p class="rule-a"></p><span class="qe" aria-hidden="true"></span></figure>`}</div><div class="rule-bot"><div class="rule-bar"><i></i></div><button type="button">Начать</button></div>`;
+ if(pic)o.querySelector('.rule-img').src=pic;else{o.querySelector('.rule-t').textContent=q.t;o.querySelector('.rule-a').textContent=q.d||('— '+q.a);if(q.d)o.querySelector('.rule-a').classList.add('aff');o.querySelector('.qe').textContent=q.e||'✨'}
  const ds=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});o.querySelector('.rule-d').textContent=ds[0].toUpperCase()+ds.slice(1);
  document.body.appendChild(o);
  const close=()=>{if(!o.isConnected)return;o.classList.add('out');setTimeout(()=>o.remove(),300)};
@@ -1196,7 +1205,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='38 · 03.12';
+const APPV='39 · 04.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
