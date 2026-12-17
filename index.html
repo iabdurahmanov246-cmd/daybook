@@ -155,6 +155,12 @@ button.ok{flex:none;width:40px;min-height:36px;padding:0;font-size:17px}.mic{fle
 #upd{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:var(--ink);color:var(--bg);border:0;border-radius:14px;padding:14px 16px;font:inherit;font-weight:700;font-size:15px;box-shadow:0 6px 20px #0004;cursor:pointer}
 .pastdays{margin:4px 0 16px}.pastdays>summary{padding:12px 4px;font-weight:700}
 .aibox{border-top:1px solid var(--line);margin-top:14px}.airesult{margin-top:12px;padding:12px;border:2px solid var(--acc);border-radius:14px}.aichg{margin:6px 0 8px;padding-left:20px;font-size:14px;color:var(--mute);line-height:1.5}.aiprev{white-space:pre-wrap;font-size:15px;line-height:1.5;max-height:50vh;overflow:auto;background:var(--bg);border-radius:10px;padding:10px;-webkit-user-select:text;user-select:text}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 12px}.mc{position:relative;aspect-ratio:1;border-radius:14px;background:var(--bg);display:flex;align-items:stretch;justify-content:center;overflow:hidden}
+.mc textarea{all:unset;box-sizing:border-box;width:100%;height:100%;padding:8px;font-size:13px;line-height:1.25;text-align:center;display:block;-webkit-user-select:text;user-select:text;white-space:pre-wrap;overflow:auto}.mc textarea::placeholder{color:var(--mute);opacity:.7}.mc textarea:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:14px}
+.mc.goal{background:var(--acc);color:var(--onacc)}.mc.goal textarea{font:700 14px/1.2 var(--dsp);color:var(--onacc);display:flex;align-items:center}.mc.goal textarea::placeholder{color:var(--onacc);opacity:.75}
+.mc.area{all:unset;box-sizing:border-box;position:relative;aspect-ratio:1;border-radius:14px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:6px;cursor:pointer;overflow:hidden}.mc.area b{font:700 12.5px/1.2 var(--dsp);letter-spacing:-.02em}.mc.area small{color:var(--mute);font-size:12px}.mc.area i{position:absolute;left:0;bottom:0;height:4px;background:var(--saf)}.mc.area:focus-visible{outline:2px solid var(--acc)}
+.mc.hab.on{box-shadow:inset 0 0 0 2px var(--in)}.mtrk{position:absolute;right:4px;bottom:4px;width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;font-size:14px;background:var(--card);color:var(--acc);box-shadow:0 1px 3px #0002}.mc.hab.on .mtrk{background:var(--in);color:#fff}
+.mfull{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--ink);padding:3px;border-radius:10px;margin-top:10px}.mb{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}.mb span{background:var(--card);font-size:7px;line-height:1.1;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;aspect-ratio:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:1px;overflow:hidden}.mb span.g{color:var(--acc);font-weight:700}.mb.ctr span{background:var(--accs)}.mb.ctr span.g{background:var(--acc);color:var(--onacc)}
 .loan{padding:10px 0;border-top:1px solid var(--line)}button.danger{background:transparent;color:var(--out);border:1px solid var(--out)}
 @media(prefers-reduced-motion:reduce){.mic.on{animation:none}#toast{transition:none}}
 @media(min-width:900px){.tabs{top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:640px;border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:4px}body{padding:76px 0 24px}#toast{bottom:24px}}
@@ -637,10 +643,48 @@ function itemForm(it){return `<form class="grid2" data-f="citem" data-id="${esc(
  <div><label>Последний раз, дата</label><input type="date" name="lastDate" value="${esc(it.lastDate||'')}"></div>
  <button>Сохранить</button>${it.id?`<button type="button" class="g" data-a="cdel" data-id="${esc(it.id)}">Удалить</button>`:''}</form>`}
 
+// ---------- Мандала целей (сетка 9×9: цель → 8 сфер → по 8 привычек) ----------
+const MAREAS=['Сон','Движение','Питание','Концентрация','Мышление','Отношения','Финансы','Цифровые привычки'];
+const MHINT={'Сон':['Ложиться до 23:00','Вставать в одно время','Без телефона в спальне','Спать 7–8 часов','Без кофе после 16:00','Проветривать спальню','Тёмная и прохладная спальня','Читать перед сном'],
+'Движение':['10 000 шагов','Зарядка 10 минут','Лестница вместо лифта','Спортзал 3 раза в неделю','Растяжка вечером','Ходить пешком на работу','Плавание по выходным','Прогулка после ужина'],
+'Питание':['2 литра воды','Завтракать каждый день','Меньше сахара','Овощи в каждый приём','Без фастфуда','Ужин до 20:00','Фрукты вместо сладкого','Готовить дома'],
+'Концентрация':['Главная задача утром','Телефон в другой комнате','Работа блоками по 50 минут','План на день с вечера','Одна задача за раз','Без соцсетей до обеда','Тихий час без звонков','Разбор почты 2 раза в день'],
+'Мышление':['Читать 20 страниц','Дневник благодарности','5 минут тишины','Учить новое каждый день','Подкаст вместо музыки','Записывать идеи','Разбор недели в воскресенье','Меньше жалоб'],
+'Отношения':['Звонить маме','Ужин с семьёй','Время с детьми без телефона','Встреча с друзьями раз в неделю','Говорить «спасибо»','Помогать родным','Поздравлять вовремя','Слушать, не перебивая'],
+'Финансы':['Записывать все траты','Откладывать 10% дохода','Без покупок импульсом','Платить кредиты вовремя','Подушка на 3 месяца','Сравнивать цены','Разбор бюджета в конце месяца','Доход от проекта'],
+'Цифровые привычки':['Экранное время до 2 часов','Без телефона за едой','Отключить уведомления','Без телефона час после пробуждения','Удалить лишние приложения','Чистить почту','Соцсети 30 минут в день','Цифровой выходной']};
+let mandArea=-1,mandT=0;
+function getMand(){const M=clone(docs.mandala)||{};M.goal=M.goal||'';M.areas=(M.areas&&M.areas.length===8)?M.areas:MAREAS.map(n=>({name:n,habits:Array(8).fill(''),hid:Array(8).fill('')}));
+ M.areas.forEach(a=>{a.habits=a.habits||Array(8).fill('');a.hid=a.hid||Array(8).fill('')});return M}
+const MPOS=[0,1,2,3,5,6,7,8];// позиции 8 клеток вокруг центра в сетке 3×3
+function vMand(){const M=getMand(),filled=M.areas.reduce((s,a)=>s+a.habits.filter(h=>h.trim()).length,0),linked=M.areas.reduce((s,a)=>s+a.hid.filter(Boolean).length,0);
+ const cell=(i,inner)=>`<div class="mc">${inner}</div>`;
+ if(mandArea<0){const g=Array(9);g[4]=`<div class="mc goal"><textarea id="mand-goal" data-mand="goal" rows="3" placeholder="Главная цель: «2027 — мой лучший год»" aria-label="Главная цель">${esc(M.goal)}</textarea></div>`;
+  M.areas.forEach((a,i)=>{const n=a.habits.filter(h=>h.trim()).length;g[MPOS[i]]=`<button class="mc area" data-a="marea" data-v="${i}"><b>${esc(a.name)}</b><small>${n}/8</small><i style="width:${n/8*100}%"></i></button>`});
+  return `<section class="card"><h2>Цели на год</h2><p class="mute" style="margin-top:0">Метод мандалы: одна большая цель → 8 сфер жизни → по 8 простых привычек в каждой, всего 64. Нажмите на сферу, чтобы вписать привычки.</p>
+  <div class="mgrid">${g.join('')}</div>
+  <div class="money3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>Привычек вписано</small><b>${filled} из 64</b></div><div><small>В трекере привычек</small><b>${linked}</b></div></div>
+  <div class="btns"><button class="g" data-a="mfull">Вся сетка 9×9</button></div>${mandFull(M)}</section>`}
+ const a=M.areas[mandArea],g=Array(9),hint=MHINT[a.name]||MHINT[MAREAS[mandArea]]||[];
+ g[4]=`<div class="mc goal"><textarea id="mand-name" data-mand="name" rows="2" aria-label="Название сферы">${esc(a.name)}</textarea></div>`;
+ a.habits.forEach((h,j)=>{g[MPOS[j]]=`<div class="mc hab${a.hid[j]?' on':''}"><textarea id="mand-h${j}" data-mand="h${j}" rows="3" placeholder="${esc(hint[j]||'Привычка')}" aria-label="Привычка ${j+1}">${esc(h)}</textarea>${h.trim()?`<button class="mtrk" data-a="mtrack" data-v="${j}" aria-label="${a.hid[j]?'Уже в трекере привычек':'Добавить в трекер привычек'}">${a.hid[j]?'✓':'＋'}</button>`:''}</div>`});
+ return `<section class="card"><div class="row" style="margin-bottom:8px"><button class="g" data-a="marea" data-v="-1" aria-label="Назад к целям">‹ Все сферы</button><span class="sp"></span><button class="g" data-a="marea" data-v="${(mandArea+7)%8}" aria-label="Предыдущая сфера">‹</button><button class="g" data-a="marea" data-v="${(mandArea+1)%8}" aria-label="Следующая сфера">›</button></div>
+ <h2>${esc(a.name)}</h2><p class="mute" style="margin-top:0">Впишите 8 простых действий, которые зависят от вас. Серым — подсказки. Кнопка ＋ добавляет привычку в трекер на вкладке «Неделя».</p>
+ <div class="mgrid">${g.join('')}</div>${M.goal?`<p class="mute" style="margin:10px 0 0">Цель: ${esc(M.goal)}</p>`:''}</section>`}
+let mandShowFull=false;
+function mandFull(M){if(!mandShowFull)return '';
+ const big=Array(9);big[4]=`<div class="mb ctr">${[...Array(9)].map((_,k)=>k===4?`<span class="g">${esc(M.goal||'Цель')}</span>`:`<span>${esc(M.areas[MPOS.indexOf(k)].name)}</span>`).join('')}</div>`;
+ M.areas.forEach((a,i)=>{big[MPOS[i]]=`<div class="mb">${[...Array(9)].map((_,k)=>k===4?`<span class="g">${esc(a.name)}</span>`:`<span>${esc(a.habits[MPOS.indexOf(k)]||'')}</span>`).join('')}</div>`});
+ return `<div class="mfull" role="img" aria-label="Вся сетка целей 9 на 9">${big.join('')}</div><p class="mute" style="font-size:12.5px">Чтобы распечатать: ⋮ в Chrome → Поделиться → Печать.</p>`}
+function mandSave(key,val){if(/^h\d$/.test(key)){const ta=document.getElementById('mand-'+key),c=ta&&ta.parentNode;if(c){let bt=c.querySelector('.mtrk');if(val.trim()&&!bt){bt=document.createElement('button');bt.className='mtrk';bt.dataset.a='mtrack';bt.dataset.v=key.slice(1);bt.setAttribute('aria-label','Добавить в трекер привычек');bt.textContent='＋';c.appendChild(bt)}else if(!val.trim()&&bt&&!c.classList.contains('on'))bt.remove()}}
+const M=getMand();if(key==='goal')M.goal=val;else{const a=M.areas[mandArea];if(!a)return;if(key==='name')a.name=val;else{const j=+key.slice(1);a.habits[j]=val}}
+ clearTimeout(mandT);mandT=setTimeout(()=>{docs.mandala=M;OQ.mandala={data:M,ts:Date.now()};qSave();cacheSave();syncDoc('mandala')},700);docs.mandala=M}
 function vProj(){
+ const seg=`<div class="seg" style="margin-bottom:12px">${Object.entries(PROJ).map(([k,v])=>`<button class="${k===proj?'on':''}" data-a="proj" data-v="${k}">${v}</button>`).join('')}<button class="${proj==='goals'?'on':''}" data-a="proj" data-v="goals">Цели</button></div>`;
+ if(proj==='goals')return `<h1>Проекты</h1>${seg}${vMand()}`;
  const p=getProj(proj),l=allTx().filter(t=>t.s===proj),lm=l.filter(t=>t.d.startsWith(month));
  const open=p.tasks.filter(t=>!t.done),done=p.tasks.filter(t=>t.done);
- return `<h1>Проекты</h1><div class="seg" style="margin-bottom:12px">${Object.entries(PROJ).map(([k,v])=>`<button class="${k===proj?'on':''}" data-a="proj" data-v="${k}">${v}</button>`).join('')}</div>
+ return `<h1>Проекты</h1>${seg}
  <section class="card"><h2>${PROJ[proj]}: деньги за всё время</h2>${sum3(l)}<p class="mute" style="margin:10px 0 0">${mLabel(month)}: доход <b class="num in">${fmt(sum(lm,'in'))}</b>, расход <b class="num out">${fmt(sum(lm,'out'))}</b></p></section>
  <section class="card"><h2>Задачи проекта</h2>${open.map(t=>pTask(t)).join('')||'<p class="mute">Открытых задач нет.</p>'}
  <form class="add" data-f="ptask"><input id="add-p" name="t" placeholder="Новая задача" aria-label="Новая задача проекта" autocomplete="off"><button aria-label="Добавить">+</button></form>
@@ -982,7 +1026,7 @@ function render(){
  tb.hidden=false;lb.hidden=secOpen;
  const a=document.activeElement,fid=a&&a.id;
  const app=document.getElementById('app');
- const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||x.dataset.scan!==undefined||x.dataset.ai!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
+ const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(x=>{if(x.type==='checkbox'||x.type==='radio'||x.dataset.ds!==undefined||x.dataset.scan!==undefined||x.dataset.ai!==undefined||x.dataset.mand!==undefined||(lastForm&&lastForm.contains(x)))return;if(x.value)keep[x.id]=x.value});
  const op=[...app.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):''));
  app.innerHTML=(secOpen?secCard():'')+(tab==='week'?vWeek:tab==='money'?vMoney:tab==='car'?vCar:tab==='docs'?vDocs:vProj)();
  app.querySelectorAll('details').forEach(d=>{const k=d.querySelector('summary').textContent.replace(' ✓','')+(d.closest('.day,.svc')?[...document.querySelectorAll('.day,.svc')].indexOf(d.closest('.day,.svc')):'');if(op.some(o=>o.replace(' ✓','')===k))d.open=true});
@@ -1038,6 +1082,10 @@ document.addEventListener('click',e=>{
  if(A==='galmode'){const G=clone(docs.gallery)||{items:[]};G.mode=b.dataset.v;put('gallery',G);picsSync();return}
  if(A==='picdel'){const G=clone(docs.gallery)||{items:[]};G.items=(G.items||[]).filter(x=>x.id!==id);put('gallery',G);delDoc('g-'+id);caches.open(PICS).then(c=>c.delete('/pic/'+id)).catch(()=>{});picsSync();toast('Картинка удалена');return}
  if(A==='rulenow'){dailyRule(true);return}
+ if(A==='marea'){mandArea=+b.dataset.v;render();scrollTo(0,0);return}
+ if(A==='mfull'){mandShowFull=!mandShowFull;render();return}
+ if(A==='mtrack'){const M=getMand(),a=M.areas[mandArea],j=+b.dataset.v;if(!a||!a.habits[j].trim())return;if(a.hid[j]){toast('Эта привычка уже в трекере');return}
+  const H=clone(docs.habits)||{items:[],log:{}};H.items=H.items||[];const id=uid();H.items.push({id,name:a.habits[j].trim(),days:[]});a.hid[j]=id;clearTimeout(mandT);put('habits',H);put('mandala',M);toast('Добавлено в привычки на вкладке «Неделя»');return}
  if(A==='aimode'){aiS.mode=b.dataset.v;render();return}
  if(A==='aiclaude'){const tx=(docS.text||'').trim();if(!tx){toast('Сначала загрузите файл или вставьте текст');return}
   const lbl=(AIM.find(x=>x[0]===aiS.mode)||AIM[0])[1];
@@ -1185,7 +1233,7 @@ function fmtInput(t,keepCaret){if(!t||t.tagName!=='INPUT'||t.type==='password'||
  const f=int.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+dec;if(f===raw)return;t.value=f;
  if(keepCaret){let c=0,i=0;while(i<f.length&&c<before){if(/[\d,]/.test(f[i]))c++;i++}try{t.setSelectionRange(i,i)}catch(e){}}}
 document.addEventListener('input',e=>{fmtInput(e.target,true);if(e.target.dataset&&e.target.dataset.m)curHint(e.target)},true);
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ai){aiS[t.dataset.ai]=t.value}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='qadd'){const h=document.getElementById('qhint');if(h){const p=parseTask(t.value);const parts=[p.date?'→ '+fD(p.date)+' ('+DAYS[(p.date.getDay()+6)%7].toLowerCase()+')':'',p.pr?PRN[p.pr]+' приоритет':'',p.rep?'↻ '+REPN[p.rep]:'',p.tm?'⏰ '+p.tm:''].filter(Boolean);h.textContent=t.value?(parts.join(' · ')||'День — из списка ниже'):'Можно писать или надиктовать 🎤: «завтра», «в пятницу», «5.12», «в 10 утра», «!1» — важно, «каждый день»'}}if(t.dataset&&t.dataset.scan){scanS[t.dataset.scan]=t.value}if(t.dataset&&t.dataset.ai){aiS[t.dataset.ai]=t.value}if(t.dataset&&t.dataset.mand){mandSave(t.dataset.mand,t.value)}if(t.dataset&&t.dataset.ds){docS[t.dataset.ds]=t.value;if(t.dataset.ds==='text')docS.curId=null}});
 document.addEventListener('change',async e=>{const t=e.target;
  const w=t.closest&&t.closest('[data-in]');if(w&&(t.name==='type'||t.name==='scope')){w.querySelector('[name=cat]').innerHTML=opts(w.querySelector('[name=scope]').value,w.querySelector('[name=type]').value);return}
  if(t.id==='galfile'&&t.files.length){const fs=[...t.files];t.value='';toast('Добавляю…');const G=clone(docs.gallery)||{items:[],mode:'mix'};G.items=G.items||[];let k=0;
@@ -1205,7 +1253,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.getElementById('undobtn').addEventListener('click',()=>{const p=undoPrev;if(!p)return;undoPrev=null;document.getElementById('undo').hidden=true;for(const id in p){if(p[id]===undefined)delDoc(id);else put(id,p[id])}toast('Отменено')});
 document.addEventListener('focusout',e=>{const r=e.relatedTarget;setTimeout(()=>{if(pending&&!editing()&&!(r&&r.closest&&r.closest('form')))render()},300)});
 
-const APPV='39 · 04.12';
+const APPV='40 · 17.12';
 const SUPA_URL='https://oachhmkfqwbgoooximyl.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hY2hobWtmcXdiZ29vb3hpbXlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzY4NTMsImV4cCI6MjExMTUxMjg1M30.bsGj_dVYpYDweUIqJs7I5I7eN3itGYC1AH7d9DHmLGo';
 const SB=window.supabase?window.supabase.createClient(SUPA_URL,ANON):null;
